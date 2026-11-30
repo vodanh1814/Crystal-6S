@@ -20,7 +20,9 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n/context';
 import { formatScore } from '../lib/format';
+import { resolveAppColorMode } from '../lib/theme';
 import { Modal } from '../components/Modal';
+import { MonthlyAreaTrendChart } from '../components/reports/MonthlyAreaTrendChart';
 import {
   exportWeeklyReportToExcel,
   exportMonthlyReportToExcel,
@@ -36,7 +38,8 @@ import type { Area } from '../api/types';
 
 export const Reports: React.FC = () => {
   const { t, lang } = useI18n();
-  const { isAdmin } = useAuth();
+  const { isAdmin, colorModeOverride } = useAuth();
+  const isLight = resolveAppColorMode(colorModeOverride, false) === 'light';
   const stickyTableCls = 'sticky-matrix-table';
   const [tab, setTab] = useState<'weekly' | 'monthly' | 'remediation'>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -62,6 +65,7 @@ export const Reports: React.FC = () => {
   // Sample A Target Simulator Studio state
   const [simTarget, setSimTarget] = useState<number>(95);
   const [simWarn, setSimWarn] = useState<number>(90);
+  const [selectedChartAreaId, setSelectedChartAreaId] = useState<number | null>(null);
 
   // Historical Import Modal State
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -109,6 +113,24 @@ export const Reports: React.FC = () => {
   useEffect(() => {
     fetchReportData();
   }, [fetchReportData]);
+
+  // Keep selectedChartAreaId valid whenever monthlyData loads
+  useEffect(() => {
+    const matrix: any[] = monthlyData?.matrix || [];
+    if (matrix.length === 0) {
+      setSelectedChartAreaId(null);
+      return;
+    }
+    setSelectedChartAreaId((prev) => {
+      if (prev !== null && matrix.some((r) => r.area_id === prev)) {
+        return prev;
+      }
+      const firstScored = matrix.find((r) =>
+        Object.values(r.months || {}).some((v) => v !== null && v !== undefined)
+      );
+      return (firstScored || matrix[0]).area_id;
+    });
+  }, [monthlyData]);
 
   // Check URL query params on mount
   useEffect(() => {
@@ -547,12 +569,10 @@ export const Reports: React.FC = () => {
             </div>
             <div>
               <h2 className="text-xs font-black uppercase tracking-wider">
-                {lang === 'en' ? 'TARGET SIMULATOR STUDIO (WHAT-IF HEATMAP)' : 'MÔ PHỎNG NGƯỠNG MỤC TIÊU (HEATMAP SIMULATOR)'}
+                {t('target_simulator_title')}
               </h2>
               <p className="text-[11px] text-[var(--app-text-muted)]">
-                {lang === 'en'
-                  ? 'Slide thresholds to simulate how areas classify under stricter or looser 5S KPIs.'
-                  : 'Kéo thanh trượt để mô phỏng ngay trạng thái Đạt / Cảnh báo / Chưa đạt trên ma trận điểm.'}
+                {t('target_simulator_desc')}
               </p>
             </div>
           </div>
@@ -560,7 +580,7 @@ export const Reports: React.FC = () => {
           <div className="flex flex-wrap items-center gap-3 sm:gap-4 flex-1 sm:justify-end w-full">
             <label className="flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto sm:min-w-[200px]">
               <span className="text-[11px] font-bold text-emerald-400 whitespace-nowrap font-mono-kpi">
-                Pass ≥ {simTarget.toFixed(1)}%
+                {t('sim_pass_label')} ≥ {simTarget.toFixed(1)}%
               </span>
               <input
                 type="range"
@@ -579,7 +599,7 @@ export const Reports: React.FC = () => {
 
             <label className="flex items-center justify-between sm:justify-start gap-2.5 w-full sm:w-auto sm:min-w-[200px]">
               <span className="text-[11px] font-bold text-amber-400 whitespace-nowrap font-mono-kpi">
-                Warn ≥ {simWarn.toFixed(1)}%
+                {t('sim_warn_label')} ≥ {simWarn.toFixed(1)}%
               </span>
               <input
                 type="range"
@@ -596,9 +616,15 @@ export const Reports: React.FC = () => {
             </label>
 
             <div className="flex items-center gap-1.5 text-[11px] font-mono-kpi font-bold">
-              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">{simStats.pass} Pass</span>
-              <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400">{simStats.warn} Warn</span>
-              <span className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-400">{simStats.fail} Fail</span>
+              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
+                {simStats.pass} {t('sim_pass_label')}
+              </span>
+              <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400">
+                {simStats.warn} {t('sim_warn_label')}
+              </span>
+              <span className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-400">
+                {simStats.fail} {t('sim_fail_label')}
+              </span>
             </div>
 
             {(simTarget !== baseTarget || simWarn !== baseWarn) && (
@@ -611,11 +637,27 @@ export const Reports: React.FC = () => {
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg surface-muted text-[11px] font-bold hover:border-[var(--app-accent)] cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>Reset ({baseTarget}%)</span>
+                <span>{t('sim_reset_btn', { target: baseTarget })}</span>
               </button>
             )}
           </div>
         </div>
+      )}
+
+      {/* Monthly Area Trend & Increase/Decrease Chart */}
+      {!loading && tab === 'monthly' && monthlyData && (
+        <MonthlyAreaTrendChart
+          year={monthlyData.year ?? selectedYear}
+          months={monthlyData.months || []}
+          matrix={monthlyData.matrix || []}
+          target={simTarget}
+          warningTarget={simWarn}
+          selectedAreaId={selectedChartAreaId}
+          onSelectArea={setSelectedChartAreaId}
+          isLight={isLight}
+          lang={lang}
+          t={t}
+        />
       )}
 
       {/* Heatmap Table */}
@@ -686,65 +728,82 @@ export const Reports: React.FC = () => {
             </table>
           </div>
         ) : tab === 'monthly' && monthlyData ? (
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label={t('monthly_report')}
-            className="overflow-x-auto scroll-pane focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
-          >
-            <table className={`w-full text-left text-sm ${stickyTableCls || 'border-collapse'}`}>
-              <thead>
-                <tr className="border-b border-[var(--app-border)] text-xs font-bold text-[var(--app-text-muted)] uppercase tracking-wider">
-                  <th className="py-3 px-4">{t('area_column')}</th>
-                  {monthlyData.months.map((m: string) => (
-                    <th key={m} className="py-3 px-2 text-center whitespace-nowrap font-mono-kpi">
-                      {getMonthShortName(m)}
-                    </th>
-                  ))}
-                  <th className="py-3 px-4 text-center font-black">{t('year_avg_column')}</th>
-                  <th className="py-3 px-4 text-center">{t('status')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--app-border)]">
-                {monthlyData.matrix.map((row: any) => (
-                  <tr key={row.area_id} className="hover:bg-[var(--app-surface-muted)] transition-colors">
-                    <td className="py-3 px-4 font-bold whitespace-nowrap">
-                      <span className="font-mono-kpi">{row.area_code}</span>
-                      <span className="text-xs font-normal text-[var(--app-text-muted)] ml-1.5 hidden sm:inline">
-                        {row.area_name}
-                      </span>
-                    </td>
+          <div>
+            <div className="px-4 py-2 border-b border-[var(--app-border)] text-[11px] text-[var(--app-text-muted)] flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5 text-[var(--app-accent)] shrink-0" />
+              <span>{t('chart_click_row_hint')}</span>
+            </div>
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label={t('monthly_report')}
+              className="overflow-x-auto scroll-pane focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            >
+              <table className={`w-full text-left text-sm ${stickyTableCls || 'border-collapse'}`}>
+                <thead>
+                  <tr className="border-b border-[var(--app-border)] text-xs font-bold text-[var(--app-text-muted)] uppercase tracking-wider">
+                    <th className="py-3 px-4">{t('area_column')}</th>
                     {monthlyData.months.map((m: string) => (
-                      <td key={m} className="py-3 px-2 text-center whitespace-nowrap">
-                        {renderCell(row.months[m], simTarget, row.sources?.[m], simWarn)}
-                      </td>
+                      <th key={m} className="py-3 px-2 text-center whitespace-nowrap font-mono-kpi">
+                        {getMonthShortName(m)}
+                      </th>
                     ))}
-                    <td className="py-3 px-4 text-center font-black whitespace-nowrap">
-                      {renderCell(row.year_avg, simTarget, null, simWarn)}
-                    </td>
-                    <td className="py-3 px-4 text-center whitespace-nowrap">
-                      {row.year_avg !== null && row.year_avg !== undefined ? (
-                        row.year_avg >= simTarget ? (
-                          <span className="text-xs font-bold text-emerald-400 px-2 py-0.5 rounded bg-emerald-500/15">
-                            {t('pass')}
-                          </span>
-                        ) : row.year_avg >= simWarn ? (
-                          <span className="text-xs font-bold text-amber-400 px-2 py-0.5 rounded bg-amber-500/15">
-                            {t('tag_warning')}
-                          </span>
-                        ) : (
-                          <span className="text-xs font-bold text-rose-400 px-2 py-0.5 rounded bg-rose-500/15">
-                            {t('fail')}
-                          </span>
-                        )
-                      ) : (
-                        <span className="text-xs text-[var(--app-text-muted)]">-</span>
-                      )}
-                    </td>
+                    <th className="py-3 px-4 text-center font-black">{t('year_avg_column')}</th>
+                    <th className="py-3 px-4 text-center">{t('status')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[var(--app-border)]">
+                  {monthlyData.matrix.map((row: any) => {
+                    const isChartSelected = row.area_id === selectedChartAreaId;
+                    return (
+                      <tr
+                        key={row.area_id}
+                        onClick={() => setSelectedChartAreaId(row.area_id)}
+                        className={`transition-colors cursor-pointer ${
+                          isChartSelected
+                            ? 'bg-[var(--app-accent-soft)]'
+                            : 'hover:bg-[var(--app-surface-muted)]'
+                        }`}
+                      >
+                        <td className="py-3 px-4 font-bold whitespace-nowrap">
+                          <span className="font-mono-kpi">{row.area_code}</span>
+                          <span className="text-xs font-normal text-[var(--app-text-muted)] ml-1.5 hidden sm:inline">
+                            {row.area_name}
+                          </span>
+                        </td>
+                        {monthlyData.months.map((m: string) => (
+                          <td key={m} className="py-3 px-2 text-center whitespace-nowrap">
+                            {renderCell(row.months[m], simTarget, row.sources?.[m], simWarn)}
+                          </td>
+                        ))}
+                        <td className="py-3 px-4 text-center font-black whitespace-nowrap">
+                          {renderCell(row.year_avg, simTarget, null, simWarn)}
+                        </td>
+                        <td className="py-3 px-4 text-center whitespace-nowrap">
+                          {row.year_avg !== null && row.year_avg !== undefined ? (
+                            row.year_avg >= simTarget ? (
+                              <span className="text-xs font-bold text-emerald-400 px-2 py-0.5 rounded bg-emerald-500/15">
+                                {t('pass')}
+                              </span>
+                            ) : row.year_avg >= simWarn ? (
+                              <span className="text-xs font-bold text-amber-400 px-2 py-0.5 rounded bg-amber-500/15">
+                                {t('tag_warning')}
+                              </span>
+                            ) : (
+                              <span className="text-xs font-bold text-rose-400 px-2 py-0.5 rounded bg-rose-500/15">
+                                {t('fail')}
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-xs text-[var(--app-text-muted)]">-</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : tab === 'remediation' && remediationData ? (
           <div className="p-5 space-y-6">
@@ -809,7 +868,7 @@ export const Reports: React.FC = () => {
                   </span>
                   <span className="text-xs font-semibold text-slate-600">
                     {remediationData.summary?.resolved_findings || 0} /{' '}
-                    {remediationData.summary?.total_findings || 0} {t('status_fixed')}
+                    {remediationData.summary?.total_findings || 0} {t('chart_resolved_short')}
                   </span>
                 </div>
               </div>

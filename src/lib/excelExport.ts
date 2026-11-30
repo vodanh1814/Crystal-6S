@@ -96,7 +96,7 @@ export async function exportRemediationReportToExcel(
     'On-Time Findings',
     'On-Time Rate (%)',
     'Overdue Open',
-    'Avg Remediation Days (MTTR)',
+    'Avg Fix Time (Days)',
     'Repeated Findings',
     'Repeat Rate (%)',
   ]);

@@ -44,8 +44,10 @@ test('Layout shell expands inner screens full-width and keeps sidebar scroll + f
   assert.match(layout, /shrink-0/);
 });
 
-test('Dashboard implements Sample A Bento Telemetry Pro 5-KPI strip, Hero Gauge, 5S Radar, SLA alarms & 15-Area Sparkline Matrix', () => {
+test('Dashboard implements Sample A Bento Telemetry Pro 5-KPI strip, Hero Gauge, 5S Radar, 7-day alarms & Area Sparkline Matrix', () => {
   const dashboard = readProjectFile('src/pages/Dashboard.tsx');
+  const enI18n = readProjectFile('src/i18n/en.ts');
+  const viI18n = readProjectFile('src/i18n/vi.ts');
 
   // Telemetry helper functions from Sample A
   assert.match(dashboard, /function renderBulletBar\(/);
@@ -53,7 +55,7 @@ test('Dashboard implements Sample A Bento Telemetry Pro 5-KPI strip, Hero Gauge,
   assert.match(dashboard, /function render5SRadar\(/);
   assert.match(dashboard, /function renderMiniSparkline\(/);
 
-  // 5-card KPI Bento row + 12-col asymmetric workspace + 2-col mobile / 5-col desktop 15-area matrix
+  // 5-card KPI Bento row + 12-col asymmetric workspace + 2-col mobile / 5-col desktop area matrix
   assert.match(dashboard, /lg:grid-cols-5/);
   assert.match(dashboard, /grid-cols-2/);
   assert.match(dashboard, /lg:grid-rows-3/);
@@ -63,8 +65,13 @@ test('Dashboard implements Sample A Bento Telemetry Pro 5-KPI strip, Hero Gauge,
   assert.match(dashboard, /xl:flex-\[40\]/);
   assert.match(dashboard, /urgent_alarms/);
   assert.match(dashboard, /AreaChart/);
-  assert.match(dashboard, /TOP IMPROVEMENT/);
+  assert.match(dashboard, /dash_panel_top_improvement/);
+  assert.match(enI18n, /dash_panel_top_improvement:\s*'TOP IMPROVEMENT'/);
   assert.doesNotMatch(dashboard, /KAIZEN/i);
+  assert.doesNotMatch(dashboard, /SLA 7-DAY ON-TIME|TỶ LỆ ĐÚNG HẠN SLA|CẢNH BÁO SLA|7-DAY SLA COUNTDOWN ALARMS|All SLA Timelines On Track/);
+  assert.doesNotMatch(dashboard, /\bMTTR\b/);
+  assert.doesNotMatch(enI18n, /\bSLA\b|\(MTTR\)/);
+  assert.doesNotMatch(viI18n, /\bSLA\b|\bMTTR\b/);
   assert.match(dashboard, /area\.area_name \|\| area\.area_code/);
 });
 
@@ -77,7 +84,7 @@ test('AuditDetail defaults to Split-Screen Audit Inspector workspace without max
   assert.doesNotMatch(auditDetail, /max-w-7xl\s+mx-auto/);
 });
 
-test('FindingsList defaults to CAPA Visual Kanban with Before (2K) vs After photo comparison boxes', () => {
+test('FindingsList defaults to Visual Kanban with Before (2K) vs After photo comparison boxes', () => {
   const findingsList = readProjectFile('src/pages/FindingsList.tsx');
 
   assert.match(findingsList, /useState<'list'\s*\|\s*'gallery'\s*\|\s*'kanban'>\('kanban'\)/);
@@ -85,12 +92,13 @@ test('FindingsList defaults to CAPA Visual Kanban with Before (2K) vs After phot
   assert.match(findingsList, /AFTER FIX|SAU KHẮC PHỤC/);
 });
 
-test('Reports provides Interactive Target Simulator Studio sliders driving heatmap classification', () => {
+test('Reports provides Interactive Target Simulator sliders and MonthlyAreaTrendChart', () => {
   const reports = readProjectFile('src/pages/Reports.tsx');
 
   assert.match(reports, /const \[simTarget,\s*setSimTarget\]/);
   assert.match(reports, /const \[simWarn,\s*setSimWarn\]/);
-  assert.match(reports, /TARGET SIMULATOR STUDIO/);
+  assert.match(reports, /target_simulator_title/);
+  assert.match(reports, /MonthlyAreaTrendChart/);
   assert.match(reports, /type="range"/);
 });
 

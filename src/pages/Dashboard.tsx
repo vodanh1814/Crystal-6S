@@ -518,7 +518,7 @@ export const Dashboard: React.FC = () => {
         <div className="surface-card px-6 py-5 flex items-center gap-3">
           <RefreshCw className="w-5 h-5 animate-spin text-sky-400" />
           <span className="text-sm font-semibold">
-            {lang === 'en' ? 'Synchronizing Factory 5S Telemetry...' : 'Đang đồng bộ dữ liệu Telemetry 5S toàn nhà máy...'}
+            {t('dash_loading')}
           </span>
         </div>
       </div>
@@ -535,7 +535,7 @@ export const Dashboard: React.FC = () => {
             onClick={() => fetchDashboard(false)}
             className="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 text-xs font-bold cursor-pointer"
           >
-            {lang === 'en' ? 'Retry' : 'Thử lại'}
+            {t('dash_retry')}
           </button>
         </div>
       </div>
@@ -561,7 +561,7 @@ export const Dashboard: React.FC = () => {
         <div className="surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate">
-              {lang === 'en' ? 'PLANT WEEK SCORE' : 'ĐIỂM NHÀ MÁY (TUẦN)'}
+              {t('dash_kpi_weekly_score')}
             </span>
             <span
               className="px-1.5 py-0.5 rounded text-[10px] font-mono-kpi font-bold border"
@@ -598,7 +598,7 @@ export const Dashboard: React.FC = () => {
         <div className="surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate">
-              {lang === 'en' ? 'MONTHLY AVG' : 'TRUNG BÌNH THÁNG'}
+              {t('dash_kpi_monthly_avg')}
             </span>
             <div className="flex items-center gap-1">
               <Calendar className="w-3 h-3 text-[var(--app-accent)] shrink-0" />
@@ -644,7 +644,7 @@ export const Dashboard: React.FC = () => {
         <div className="surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate">
-              {lang === 'en' ? 'PASSING AREAS' : 'KHU VỰC ĐẠT CHUẨN'}
+              {t('dash_kpi_passing_areas')}
             </span>
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           </div>
@@ -672,7 +672,7 @@ export const Dashboard: React.FC = () => {
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate">
-              {lang === 'en' ? 'OPEN CAPA BACKLOG' : 'LỖI CHỜ KHẮC PHỤC'}
+              {t('dash_kpi_open_findings')}
             </span>
             <ArrowUpRight className="w-3.5 h-3.5 text-[var(--app-accent)] shrink-0" />
           </div>
@@ -697,11 +697,11 @@ export const Dashboard: React.FC = () => {
           </div>
         </Link>
 
-        {/* KPI 5: SLA On-Time Rate */}
+        {/* KPI 5: On-Time Fix Rate */}
         <div className="surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5 col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate">
-              {lang === 'en' ? 'SLA 7-DAY ON-TIME' : 'TỶ LỆ ĐÚNG HẠN SLA'}
+              {t('dash_kpi_on_time_rate')}
             </span>
             <Clock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
           </div>
@@ -713,7 +713,7 @@ export const Dashboard: React.FC = () => {
               {onTimePct !== null ? formatScore(onTimePct, lang) : '—'}
             </span>
             <span className="text-[10px] font-mono-kpi text-[var(--app-text-muted)]">
-              MTTR:{' '}
+              {t('dash_avg_fix_short')}{' '}
               <strong className="text-[var(--app-text)]">
                 {remediation.avg_remediation_days !== null && remediation.avg_remediation_days !== undefined
                   ? `${remediation.avg_remediation_days}d`
@@ -735,14 +735,14 @@ export const Dashboard: React.FC = () => {
               <div className="flex items-center gap-1.5 min-w-0">
                 <ShieldAlert className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
                 <h2 className="text-xs font-black uppercase tracking-wider truncate">
-                  {lang === 'en' ? '5S PLANT HEALTH & RADAR' : 'CHỈ SỐ SỨC KHỎE 5S & RADAR'}
+                  {t('dash_panel_plant_radar')}
                 </h2>
               </div>
               {lastUpdatedAt && (
                 <button
                   onClick={() => fetchDashboard(true)}
                   className="inline-flex items-center gap-1 text-[10px] font-mono-kpi text-[var(--app-text-muted)] hover:text-[var(--app-accent)] cursor-pointer shrink-0"
-                  title={lang === 'en' ? 'Refresh Telemetry' : 'Làm mới dữ liệu'}
+                  title={t('dash_refresh_data')}
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>{lastUpdatedAt.toTimeString().slice(0, 5)}</span>
@@ -771,13 +771,13 @@ export const Dashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Panel B: 7-Day SLA Countdown Alarms */}
+          {/* Panel B: 7-Day Due & Overdue Alarms */}
           <div className="surface-card dash-compact-panel p-3 lg:p-3.5 flex flex-col xl:flex-[56] xl:min-h-0">
             <div className="flex items-center justify-between gap-2 border-b border-[var(--app-border)] pb-1.5 shrink-0">
               <div className="flex items-center gap-1.5 min-w-0">
                 <Flame className="w-4 h-4 text-rose-400 shrink-0" />
                 <h2 className="text-xs font-black uppercase tracking-wider truncate">
-                  {lang === 'en' ? '7-DAY SLA COUNTDOWN ALARMS' : 'CẢNH BÁO SLA 7 NGÀY'}
+                  {t('dash_panel_7day_alarms')}
                 </h2>
               </div>
               <Link
@@ -794,10 +794,10 @@ export const Dashboard: React.FC = () => {
                 <div className="h-full min-h-[90px] flex flex-col items-center justify-center text-center p-4 surface-muted">
                   <CheckCircle2 className="w-6 h-6 text-emerald-400 mb-1" />
                   <p className="text-xs font-bold">
-                    {lang === 'en' ? 'All SLA Timelines On Track' : 'Không có lỗi vi phạm SLA 7 ngày'}
+                    {t('dash_no_7day_overdue')}
                   </p>
                   <p className="text-[10px] text-[var(--app-text-muted)]">
-                    {lang === 'en' ? 'Factory CAPA compliance green' : 'Nhà máy đang kiểm soát tốt tiến độ khắc phục'}
+                    {t('dash_remediation_on_track')}
                   </p>
                 </div>
               ) : (
@@ -857,7 +857,7 @@ export const Dashboard: React.FC = () => {
 
             <div className="mt-2 pt-2 border-t border-[var(--app-border)] shrink-0 space-y-1.5">
               <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
-                <span>{lang === 'en' ? '5S PILLAR DEDUCTION BREAKDOWN' : 'PHÂN BỔ ĐIỂM TRỪ THEO TRỤ CỘT 5S'}</span>
+                <span>{t('dash_pillar_deductions')}</span>
                 <span className="font-mono-kpi text-[var(--app-accent)]">S1–S5</span>
               </div>
               <div className="grid grid-cols-5 gap-1.5">
@@ -884,12 +884,12 @@ export const Dashboard: React.FC = () => {
 
         {/* RIGHT WORKSPACE (8 Cols): 15-Area Bento Telemetry Matrix + 12-Week Trend & Improvement */}
         <div className="xl:col-span-8 flex flex-col gap-2.5 lg:gap-3 xl:min-h-0">
-          {/* Panel C: 15-Area Bento Telemetry Matrix */}
+          {/* Panel C: Area 5S Status Overview */}
           <div className="surface-card dash-compact-panel p-3 lg:p-3.5 flex flex-col xl:flex-[60] xl:min-h-0 cq-area-grid">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-2 mb-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <h2 className="text-xs font-black uppercase tracking-wider truncate">
-                  {lang === 'en' ? '15-AREA BENTO TELEMETRY MATRIX' : 'MA TRẬN TELEMETRY 15 KHU VỰC'}
+                  {t('dash_panel_area_status')}
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono-kpi font-bold bg-[var(--app-accent-soft)] text-[var(--app-accent)]">
                   {filteredAreas.length}/{current_week_status.length}
@@ -930,7 +930,7 @@ export const Dashboard: React.FC = () => {
                     type="text"
                     value={areaSearch}
                     onChange={(e) => setAreaSearch(e.target.value)}
-                    placeholder={lang === 'en' ? 'Filter area...' : 'Tìm khu vực...'}
+                    placeholder={t('dash_filter_area_placeholder')}
                     className="surface-muted pl-7 pr-2.5 py-1 text-[11px] font-medium focus:outline-none focus:border-[var(--app-accent)] w-28 sm:w-36"
                   />
                 </div>
@@ -940,7 +940,7 @@ export const Dashboard: React.FC = () => {
             <div className="scroll-pane xl:flex-1 xl:min-h-0 xl:overflow-y-auto pr-0.5 flex flex-col">
               {filteredAreas.length === 0 ? (
                 <div className="h-full min-h-[140px] flex items-center justify-center text-xs text-[var(--app-text-muted)]">
-                  {lang === 'en' ? 'No areas match current filter.' : 'Không có khu vực nào phù hợp bộ lọc.'}
+                  {t('dash_no_matching_areas')}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 lg:grid-rows-3 gap-2 lg:gap-2.5 xl:flex-1 xl:h-full auto-rows-fr">
@@ -1052,7 +1052,7 @@ export const Dashboard: React.FC = () => {
                 <div className="flex items-center gap-1.5">
                   <TrendingUp className="w-3.5 h-3.5 text-[var(--app-accent)]" />
                   <h3 className="text-[11px] font-black uppercase tracking-wider">
-                    {lang === 'en' ? '12-WEEK FACTORY TREND' : 'XU HƯỚNG 12 TUẦN TOÀN NHÀ MÁY'}
+                    {t('dash_panel_12w_trend')}
                   </h3>
                 </div>
                 <span className="text-[10px] font-mono-kpi text-[var(--app-text-muted)]">
@@ -1123,11 +1123,13 @@ export const Dashboard: React.FC = () => {
 
             {/* Right: Top Improvement Leaderboard & Stagnant Watchlist */}
             <div className="lg:col-span-5 xl:col-span-4 flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-[var(--app-border)] pt-2 lg:pt-0 lg:pl-4 gap-2 h-full min-h-0">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-black uppercase tracking-wider text-emerald-400">
-                  {lang === 'en' ? 'TOP IMPROVEMENT' : 'TOP CẢI TIẾN (IMPROVEMENT)'}
+                  {t('dash_panel_top_improvement')}
                 </span>
-                <span className="text-[10px] font-mono-kpi text-[var(--app-text-muted)]">MoM</span>
+                <span className="text-[10px] font-mono-kpi text-[var(--app-text-muted)] truncate">
+                  {t('dash_vs_prev_month_short')}
+                </span>
               </div>
               <div className="flex-1 flex flex-col justify-between gap-1.5 min-h-0">
                 {(improvement_analysis.top_improvers || []).slice(0, 3).map((imp: any) => (

@@ -7,6 +7,22 @@ Mọi thay đổi quan trọng của hệ thống **Crystal 5S Audit** đều đ
 
 ---
 
+## [2.15.0] - 2026-11-30
+
+### Added
+- **Biểu đồ tăng/giảm điểm 5S từng bộ phận theo từng tháng (`src/components/reports/MonthlyAreaTrendChart.tsx`, `src/pages/Reports.tsx`)**:
+  - Tích hợp 3 chế độ hiển thị trong tab Báo cáo: **Chi tiết bộ phận** (biểu đồ đường kết hợp cột tăng/giảm `Δ%` đồng bộ), **Toàn cảnh tất cả bộ phận** (lưới mini sparklines), và **So sánh tối đa 6 bộ phận**.
+  - Bấm trực tiếp vào dòng trong bảng **Ma trận tháng** tại `src/pages/Reports.tsx` để mở và xem ngay biểu đồ chi tiết của bộ phận đó.
+  - Tách các hàm tính toán thuần sang `src/lib/monthlyReportAnalytics.ts` kèm bộ unit test chuyên biệt tại `worker/lib/monthly_report_analytics.test.ts`.
+
+### Changed & Fixed
+- **Chuẩn hóa tiêu đề tiếng Việt & tiếng Anh trên toàn hệ thống (`src/pages/Dashboard.tsx`, `src/pages/Reports.tsx`, `src/pages/FindingsList.tsx`, `src/i18n/vi.ts`, `src/i18n/en.ts`, `src/lib/excelExport.ts`)**:
+  - Thay thế các thuật ngữ viết tắt kỹ thuật/IT khó hiểu (như `SLA`, `MTTR`, `CAPA`, `MoM`, `Telemetry`, `What-If Heatmap`) bằng nhãn ngôn ngữ vận hành trực quan, dễ hiểu cho nhà máy.
+  - Sửa nhãn thẻ Tỷ lệ đã xử lý thành `đã xử lý` / `resolved`.
+  - Cập nhật bộ test kiểm soát toàn vẹn giao diện `worker/lib/ui_layout_integrity.test.ts`.
+
+---
+
 ## [2.14.0] - 2026-11-24
 
 ### Added (Hệ Thống Xem Trước & Duyệt Ảnh Trước Khi Tải Lên, Modal Tổng Duyệt Nộp Kỳ Chấm & Pure Helpers)

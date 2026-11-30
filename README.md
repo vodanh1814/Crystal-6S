@@ -1,11 +1,19 @@
 # Crystal 5S Audit — Hệ thống Đánh giá, Giám sát Andon & Cải tiến 5S Nhà Máy
 
 **Ngôn ngữ: [🇻🇳 Tiếng Việt](./README.md) · [🇬🇧 English](./README.en.md)**  
-**Phiên bản hiện tại: `v2.14.0`** · Xem lịch sử cập nhật chi tiết tại [CHANGELOG.md](./CHANGELOG.md) / [CHANGELOG.en.md](./CHANGELOG.en.md).  
+**Phiên bản hiện tại: `v2.15.0`** · Xem lịch sử cập nhật chi tiết tại [CHANGELOG.md](./CHANGELOG.md) / [CHANGELOG.en.md](./CHANGELOG.en.md).  
 **Tác giả: Simon** ([GitHub: @vodanh1814](https://github.com/vodanh1814))  
 **Kho lưu trữ chính thức:** [https://github.com/vodanh1814/Crystal-6S](https://github.com/vodanh1814/Crystal-6S)
 
 Ứng dụng web & bộ cài đặt độc lập toàn diện hỗ trợ kiểm tra, chấm điểm, theo dõi tiến độ khắc phục lỗi hình ảnh 2K và hiển thị bảng điện tử **Smart Factory Andon TV** cho hoạt động 5S (*Sort – Set in order – Shine – Standardize – Sustain*) tại nhà máy. Hệ thống hoạt động linh hoạt cả trên **Mạng nội bộ (Local LAN)** lẫn **Đám mây Cloudflare (Workers, D1 Database, R2 Object Storage)**.
+
+---
+
+## 1. Điểm nổi bật của phiên bản `v2.15.0`
+
+### 📊 Biểu Đồ Tăng/Giảm Điểm 5S Từng Bộ Phận Theo Tháng & Chuẩn Hóa Tiêu Đề Giao Diện
+- **Biểu Đồ Tăng/Giảm Theo Tháng (`MonthlyAreaTrendChart.tsx`, `monthlyReportAnalytics.ts`, `Reports.tsx`)**: Hỗ trợ 3 chế độ xem trong tab Báo cáo (**Chi tiết bộ phận** với biểu đồ đường + cột `Δ%` đồng bộ, **Toàn cảnh tất cả bộ phận** với mini sparklines, và **So sánh tối đa 6 bộ phận**); bấm trực tiếp vào dòng bảng Ma trận tháng để xem ngay biểu đồ chi tiết của bộ phận đó, kèm bộ unit test `worker/lib/monthly_report_analytics.test.ts`.
+- **Chuẩn Hóa Tiêu Đề Tiếng Việt & Tiếng Anh (`Dashboard.tsx`, `Reports.tsx`, `FindingsList.tsx`, `vi.ts`, `en.ts`, `excelExport.ts`)**: Loại bỏ các thuật ngữ viết tắt kỹ thuật (`SLA`, `MTTR`, `CAPA`, `MoM`, `Telemetry`, `What-If Heatmap`), chuẩn hóa nhãn Tỷ lệ đã xử lý (`đã xử lý` / `resolved`) và cập nhật kiểm soát toàn vẹn giao diện tại `worker/lib/ui_layout_integrity.test.ts`.
 
 ---
 

@@ -150,7 +150,7 @@ export const FindingsList: React.FC = () => {
             }`}
           >
             <Columns3 className="w-4 h-4" />
-            <span>Kanban CAPA</span>
+            <span>{t('view_kanban_board')}</span>
           </button>
           <button
             onClick={() => setViewMode('gallery')}
