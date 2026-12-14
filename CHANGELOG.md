@@ -7,6 +7,22 @@ Mọi thay đổi quan trọng của hệ thống **Crystal 5S Audit** đều đ
 
 ---
 
+## [2.15.1] - 2026-12-14
+
+### Added
+- **Nâng cấp trình cài đặt `Crystal_5S_Setup.exe` (`scripts/build_exe.mjs`) & `scripts/auto_setup.mjs`**:
+  - Hỗ trợ chuyển tài khoản Cloudflare (`--relogin`, `--cf-token`, `--cf-account-id`) và khôi phục dữ liệu từ file backup `.sql` (`--backup-sql`).
+  - Bổ sung module helper `scripts/lib/setupHelpers.mjs` (`sanitizeBackupSqlForD1`, `parseWranglerWhoami`, `buildWranglerEnv`, `extractD1Uuid`, `maskSecret`) kèm bộ unit test `worker/lib/setup_helpers.test.ts`.
+
+### Fixed
+- **Đồng bộ & Sửa lỗi Triển khai D1 Mới / Bảo mật**:
+  - Xóa cột `warning_target` bị trùng trong `migrations/0001_init.sql` (tránh lỗi xung đột với `0006_warning_target.sql` trên D1 mới).
+  - Thêm `--remote --yes` cho toàn bộ lệnh D1 từ xa và chặn giữ nhầm `database_id` cũ khi tạo D1 thất bại.
+  - Mở cửa sổ Terminal tương tác cho luồng đăng nhập OAuth trình duyệt trong `Crystal_5S_Setup.exe`.
+  - Bọc lỗi giải mã `cf_api_token` trong `resolveCloudflareConfig` (`worker/routes/settings.ts`).
+
+---
+
 ## [2.15.0] - 2026-11-30
 
 ### Added

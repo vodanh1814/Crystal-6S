@@ -6,6 +6,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import crypto from 'node:crypto';
+import {
+  parseWranglerWhoami,
+  buildWranglerEnv,
+  extractD1Uuid,
+  maskSecret,
+  sanitizeBackupSqlForD1,
+} from './lib/setupHelpers.mjs';
 
 const ROOT = process.cwd();
 const WRANGLER_PATH = path.join(ROOT, 'wrangler.jsonc');
@@ -22,6 +29,10 @@ function getCliArg(name) {
   const prefix = `--${name}=`;
   const found = process.argv.find((a) => a.startsWith(prefix));
   return found ? found.slice(prefix.length).replace(/^['"]|['"]$/g, '').trim() : null;
+}
+
+function hasCliFlag(name) {
+  return process.argv.includes(`--${name}`);
 }
 
 function banner() {
@@ -174,7 +185,7 @@ async function promptCompanyBranding(defaultName = 'CRYSTAL') {
   return { companyName, companyLogo };
 }
 
-function applyAllInitialSettingsToD1(dbName, isRemote, config) {
+function applyAllInitialSettingsToD1(dbName, isRemote, config, env = process.env) {
   const {
     companyName,
     companyLogo,
@@ -185,7 +196,7 @@ function applyAllInitialSettingsToD1(dbName, isRemote, config) {
     lang,
   } = config;
 
-  const flag = isRemote ? '--remote' : '--local';
+  const flag = isRemote ? '--remote --yes' : '--local';
   const safeName = (companyName || 'CRYSTAL').replace(/'/g, "''");
   const safeLogo = (companyLogo || '').replace(/'/g, "''");
   const targetNum = Math.min(100, Math.max(50, Number(defaultTarget) || 90));
@@ -230,7 +241,10 @@ function applyAllInitialSettingsToD1(dbName, isRemote, config) {
   const tmpSqlPath = path.join(ROOT, '.tmp_init_config.sql');
   try {
     fs.writeFileSync(tmpSqlPath, statements.join('\n'), 'utf-8');
-    run(`npx wrangler d1 execute ${dbName} ${flag} --file=.tmp_init_config.sql`, { silent: true });
+    run(`npx wrangler d1 execute ${dbName} ${flag} --file=.tmp_init_config.sql`, {
+      silent: true,
+      env,
+    });
     ok(`Đã nạp cấu hình Công ty "${companyName}", KPI (${targetNum}%) và tài khoản Admin (${adminUser || 'admin'}) vào D1.`);
   } catch (err) {
     console.error(`❌ Lỗi khi nạp cấu hình khởi tạo vào D1 (${dbName}): ${err.message}`);
@@ -244,11 +258,60 @@ function applyAllInitialSettingsToD1(dbName, isRemote, config) {
   }
 }
 
+function restoreBackupSqlToD1(dbName, isRemote, backupSqlPath, env = process.env) {
+  const trimmed = String(backupSqlPath || '').trim().replace(/^['"]|['"]$/g, '');
+  const resolved = path.isAbsolute(trimmed) ? trimmed : path.join(ROOT, trimmed);
+  if (!fs.existsSync(resolved)) {
+    throw new Error(`Không tìm thấy file backup SQL tại: ${resolved}`);
+  }
+
+  const rawSql = fs.readFileSync(resolved, 'utf-8');
+  const sanitized = sanitizeBackupSqlForD1(rawSql);
+  if (sanitized.insertCount === 0) {
+    warn('File backup SQL không có câu lệnh INSERT dữ liệu nào.');
+    return { restored: false, hasUsers: false, tablesFound: [], insertCount: 0 };
+  }
+
+  const tmpRestorePath = path.join(ROOT, '.tmp_restore_d1.sql');
+  const flag = isRemote ? '--remote --yes' : '--local';
+  try {
+    fs.writeFileSync(tmpRestorePath, sanitized.sql, 'utf-8');
+    run(`npx wrangler d1 execute ${dbName} ${flag} --file=.tmp_restore_d1.sql`, {
+      silent: true,
+      env,
+    });
+    ok(
+      `Đã khôi phục thành công ${sanitized.insertCount} bản ghi (${sanitized.tablesFound.length} bảng) từ file backup SQL!`
+    );
+    if (sanitized.strippedSecrets > 0) {
+      console.log(
+        `   ℹ Đã tự động bỏ qua ${sanitized.strippedSecrets} token mã hóa cũ để tránh xung đột JWT_SECRET mới.`
+      );
+    }
+    console.log(
+      '   ℹ Lưu ý: Ảnh Before/After nằm trên R2 cũ không có trong file .sql; các dữ liệu tài khoản, khu vực, điểm số và danh sách lỗi đã được khôi phục đầy đủ.'
+    );
+    return {
+      restored: true,
+      hasUsers: sanitized.hasUsers,
+      tablesFound: sanitized.tablesFound,
+      insertCount: sanitized.insertCount,
+    };
+  } finally {
+    if (fs.existsSync(tmpRestorePath)) {
+      try {
+        fs.unlinkSync(tmpRestorePath);
+      } catch {}
+    }
+  }
+}
+
 async function setupLocalMode() {
   const cfg = readCurrentConfig();
   step('1/3. Kiểm tra & cài đặt môi trường (Checking & installing environment)...');
   ensureLocalEnv();
 
+  const backupSqlPath = getCliArg('backup-sql') || '';
   const branding = await promptCompanyBranding('CRYSTAL');
   const cliSeed = getCliArg('seed');
   const seedAns =
@@ -267,22 +330,36 @@ async function setupLocalMode() {
 
   step('2/3. Khởi tạo Database D1 & nạp 24 tiêu chí 5S (Initializing D1 & 24 criteria)...');
   run(`npx wrangler d1 migrations apply ${cfg.dbName} --local`);
-  if (seedAns !== '2') {
-    run(`npx wrangler d1 execute ${cfg.dbName} --local --file=seed/sample_areas.sql`);
-    ok('Đã nạp 24 tiêu chí 5S + 16 khu vực mẫu.');
+  if (backupSqlPath) {
+    const restored = restoreBackupSqlToD1(cfg.dbName, false, backupSqlPath);
+    if (!restored.hasUsers) {
+      applyAllInitialSettingsToD1(cfg.dbName, false, {
+        ...branding,
+        adminUser,
+        adminPass,
+        adminName,
+        defaultTarget,
+        lang,
+      });
+    }
   } else {
-    run(`npx wrangler d1 execute ${cfg.dbName} --local --command="DELETE FROM areas;"`, { silent: true });
-    ok('Đã nạp 24 tiêu chí 5S (Danh sách khu vực để trống cho Admin tự khai báo).');
-  }
+    if (seedAns !== '2') {
+      run(`npx wrangler d1 execute ${cfg.dbName} --local --file=seed/sample_areas.sql`);
+      ok('Đã nạp 24 tiêu chí 5S + 16 khu vực mẫu.');
+    } else {
+      run(`npx wrangler d1 execute ${cfg.dbName} --local --command="DELETE FROM areas;"`, { silent: true });
+      ok('Đã nạp 24 tiêu chí 5S (Danh sách khu vực để trống cho Admin tự khai báo).');
+    }
 
-  applyAllInitialSettingsToD1(cfg.dbName, false, {
-    ...branding,
-    adminUser,
-    adminPass,
-    adminName,
-    defaultTarget,
-    lang,
-  });
+    applyAllInitialSettingsToD1(cfg.dbName, false, {
+      ...branding,
+      adminUser,
+      adminPass,
+      adminName,
+      defaultTarget,
+      lang,
+    });
+  }
 
   step(`3/3. Đang khởi động máy chủ tại http://localhost:${port} ...`);
   setTimeout(() => {
@@ -306,6 +383,12 @@ async function setupCloudflareMode() {
   const currentCfg = readCurrentConfig();
   const cliComp = getCliArg('company');
   const cliSlug = getCliArg('slug');
+  const relogin = hasCliFlag('relogin');
+  const cfToken = getCliArg('cf-token') || process.env.CLOUDFLARE_API_TOKEN || '';
+  const cfAccountId = getCliArg('cf-account-id') || process.env.CLOUDFLARE_ACCOUNT_ID || '';
+  const backupSqlPath = getCliArg('backup-sql') || '';
+  const wranglerEnv = buildWranglerEnv(process.env, { cfToken, cfAccountId });
+
   let companyInput = '';
   if (cliSlug !== null && cliSlug !== '') {
     companyInput = cliSlug;
@@ -360,45 +443,108 @@ async function setupCloudflareMode() {
   step('1/7. Kiểm tra thư viện và môi trường...');
   ensureLocalEnv();
 
-  step('2/7. Kiểm tra đăng nhập tài khoản Cloudflare...');
-  let loggedIn = false;
-  try {
-    const who = run('npx wrangler whoami', { silent: true });
-    if (who && !who.includes('not authenticated') && !who.includes('You are not authenticated')) {
-      loggedIn = true;
-      ok('Đã kết nối tài khoản Cloudflare.');
+  step('2/7. Kiểm tra xác thực tài khoản Cloudflare...');
+  if (cfToken) {
+    console.log(`   ℹ Đang xác thực bằng Cloudflare API Token (${maskSecret(cfToken)})...`);
+    let whoOut = '';
+    try {
+      whoOut = run('npx wrangler whoami', { silent: true, env: wranglerEnv });
+    } catch (e) {
+      whoOut = String(e.stdout || e.stderr || e.message || '');
     }
-  } catch {}
+    const info = parseWranglerWhoami(whoOut);
+    if (!info.authenticated) {
+      console.error('❌ API Token không hợp lệ hoặc không thể truy cập tài khoản Cloudflare.');
+      console.error('   Hãy tạo API Token có quyền: Workers Scripts (Edit), D1 (Edit), R2 Storage (Edit), Account Settings (Read).');
+      rl.close();
+      process.exit(1);
+    }
+    ok(
+      `Đã kết nối Cloudflare bằng API Token${info.accountName ? `: ${info.accountName}` : ''}${
+        info.accountId || cfAccountId ? ` (Account ID: ${info.accountId || cfAccountId})` : ''
+      }.`
+    );
+  } else {
+    if (relogin) {
+      console.log('   ▶ Đang đăng xuất phiên Cloudflare cũ để đăng nhập tài khoản mới...');
+      try {
+        run('npx wrangler logout', { silent: true, env: wranglerEnv });
+      } catch {}
+      warn('Trình duyệt sẽ mở ra. Hãy đăng nhập TÀI KHOẢN CLOUDFLARE MỚI và bấm "Allow"...');
+      run('npx wrangler login', { env: wranglerEnv });
+    } else {
+      let whoOut = '';
+      try {
+        whoOut = run('npx wrangler whoami', { silent: true, env: wranglerEnv });
+      } catch {}
+      const info = parseWranglerWhoami(whoOut);
+      if (info.authenticated) {
+        ok(
+          `Đang đăng nhập Cloudflare: ${info.email || info.accountName || 'Đã xác thực'}${
+            info.accountId ? ` (Account ID: ${info.accountId})` : ''
+          }`
+        );
+        if (process.stdin.isTTY) {
+          const switchAns = await ask(
+            '   Tiếp tục dùng tài khoản này [1] hay Đăng xuất & đăng nhập tài khoản MỚI [2]? (Mặc định = 1): '
+          );
+          if (switchAns === '2') {
+            try {
+              run('npx wrangler logout', { silent: true, env: wranglerEnv });
+            } catch {}
+            warn('Trình duyệt sẽ mở ra. Hãy đăng nhập TÀI KHOẢN CLOUDFLARE MỚI và bấm "Allow"...');
+            run('npx wrangler login', { env: wranglerEnv });
+          }
+        }
+      } else {
+        warn('Trình duyệt sẽ mở ra. Hãy bấm "Allow" để cấp quyền cho Cloudflare...');
+        run('npx wrangler login', { env: wranglerEnv });
+      }
+    }
 
-  if (!loggedIn) {
-    warn('Trình duyệt sẽ mở ra. Hãy bấm "Allow" để cấp quyền cho Cloudflare...');
-    run('npx wrangler login');
-    ok('Đăng nhập Cloudflare thành công!');
+    let verifyOut = '';
+    try {
+      verifyOut = run('npx wrangler whoami', { silent: true, env: wranglerEnv });
+    } catch {}
+    const verified = parseWranglerWhoami(verifyOut);
+    if (!verified.authenticated) {
+      console.error('❌ Chưa hoàn tất đăng nhập tài khoản Cloudflare.');
+      rl.close();
+      process.exit(1);
+    }
+    ok(
+      `Xác nhận tài khoản triển khai: ${verified.email || verified.accountName || 'OK'}${
+        verified.accountId ? ` (${verified.accountId})` : ''
+      }`
+    );
   }
 
   step(`3/7. Khởi tạo & kết nối Database D1 (${dbName}) trên Cloudflare...`);
   let d1Id = null;
+  let d1ErrMsg = '';
   try {
-    const listJson = run('npx wrangler d1 list --json', { silent: true });
+    const listJson = run('npx wrangler d1 list --json', { silent: true, env: wranglerEnv });
     const list = JSON.parse(listJson);
     const found = list.find((d) => d.name === dbName);
     if (found && found.uuid) {
       d1Id = found.uuid;
       ok(`Đã tìm thấy Database D1 có sẵn: ${dbName} (${d1Id})`);
     }
-  } catch {}
+  } catch (e) {
+    d1ErrMsg = String(e.stderr || e.stdout || e.message || '');
+  }
 
   if (!d1Id) {
     try {
-      const out = run(`npx wrangler d1 create ${dbName}`, { silent: true });
-      const match = out.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
-      if (match) {
-        d1Id = match[0];
+      const out = run(`npx wrangler d1 create ${dbName}`, { silent: true, env: wranglerEnv });
+      d1Id = extractD1Uuid(out);
+      if (d1Id) {
         ok(`Đã tạo mới Database D1: ${dbName} (${d1Id})`);
       }
-    } catch {
+    } catch (e) {
+      d1ErrMsg = String(e.stderr || e.stdout || e.message || '');
       try {
-        const listJson = run('npx wrangler d1 list --json', { silent: true });
+        const listJson = run('npx wrangler d1 list --json', { silent: true, env: wranglerEnv });
         const list = JSON.parse(listJson);
         const found = list.find((d) => d.name === dbName);
         if (found && found.uuid) d1Id = found.uuid;
@@ -408,14 +554,17 @@ async function setupCloudflareMode() {
 
   if (d1Id) {
     updateWranglerConfig({ workerName, dbName, dbId: d1Id, bucketName });
-    ok('Đã tự động cập nhật database_id vào wrangler.jsonc.');
+    ok('Đã tự động cập nhật database_id mới vào wrangler.jsonc.');
   } else {
-    warn('Không đọc được database_id tự động. Giữ nguyên cấu hình wrangler.jsonc hiện tại.');
+    console.error(`❌ Không thể tạo hoặc kết nối Database D1 "${dbName}" trên tài khoản Cloudflare này.`);
+    if (d1ErrMsg) console.error(d1ErrMsg);
+    rl.close();
+    process.exit(1);
   }
 
   step(`4/7. Khởi tạo Kho lưu trữ hình ảnh R2 (${bucketName})...`);
   try {
-    run(`npx wrangler r2 bucket create ${bucketName}`, { silent: true });
+    run(`npx wrangler r2 bucket create ${bucketName}`, { silent: true, env: wranglerEnv });
     ok(`Đã tạo kho ảnh R2: ${bucketName}.`);
   } catch (e) {
     const msg = String(e.stderr || e.stdout || e.message || '');
@@ -431,6 +580,7 @@ async function setupCloudflareMode() {
   try {
     execSync('npx wrangler secret put JWT_SECRET', {
       cwd: ROOT,
+      env: wranglerEnv,
       input: jwtSecret,
       stdio: ['pipe', 'ignore', 'ignore'],
       encoding: 'utf-8',
@@ -440,25 +590,51 @@ async function setupCloudflareMode() {
     warn('Đã bỏ qua bước cập nhật JWT_SECRET (có thể đã được cài đặt).');
   }
 
-  step('6/7. Tạo bảng, nạp 24 tiêu chí 5S, thương hiệu & tài khoản Admin lên Cloudflare D1...');
-  run(`npx wrangler d1 migrations apply ${dbName} --remote`);
-  if (seedAns !== '2') {
-    run(`npx wrangler d1 execute ${dbName} --remote --file=seed/sample_areas.sql`);
-    ok('Đã đồng bộ 24 tiêu chí 5S + 16 khu vực mẫu lên đám mây.');
+  step('6/7. Tạo bảng & đồng bộ dữ liệu lên Cloudflare D1...');
+  run(`npx wrangler d1 migrations apply ${dbName} --remote --yes`, { env: wranglerEnv });
+  if (backupSqlPath) {
+    const restored = restoreBackupSqlToD1(dbName, true, backupSqlPath, wranglerEnv);
+    if (!restored.hasUsers) {
+      applyAllInitialSettingsToD1(
+        dbName,
+        true,
+        {
+          ...branding,
+          adminUser,
+          adminPass,
+          adminName,
+          defaultTarget,
+          lang,
+        },
+        wranglerEnv
+      );
+    }
   } else {
-    ok('Đã đồng bộ 24 tiêu chí 5S lên đám mây (Khu vực để trống cho Admin tự tạo).');
+    if (seedAns !== '2') {
+      run(`npx wrangler d1 execute ${dbName} --remote --yes --file=seed/sample_areas.sql`, {
+        env: wranglerEnv,
+      });
+      ok('Đã đồng bộ 24 tiêu chí 5S + 16 khu vực mẫu lên đám mây.');
+    } else {
+      ok('Đã đồng bộ 24 tiêu chí 5S lên đám mây (Khu vực để trống cho Admin tự tạo).');
+    }
+    applyAllInitialSettingsToD1(
+      dbName,
+      true,
+      {
+        ...branding,
+        adminUser,
+        adminPass,
+        adminName,
+        defaultTarget,
+        lang,
+      },
+      wranglerEnv
+    );
   }
-  applyAllInitialSettingsToD1(dbName, true, {
-    ...branding,
-    adminUser,
-    adminPass,
-    adminName,
-    defaultTarget,
-    lang,
-  });
 
   step('7/7. Đang đóng gói và xuất bản ứng dụng lên Internet (npm run deploy)...');
-  const deploySuccess = await deployWorkerApp(workerName, dbName);
+  const deploySuccess = await deployWorkerApp(workerName, dbName, wranglerEnv);
   rl.close();
   process.exit(deploySuccess ? 0 : 1);
 }
@@ -467,7 +643,7 @@ async function setupCloudflareMode() {
  * Deploys the application with full interactive TTY support and auto-recovery
  * for new Cloudflare accounts that need a workers.dev subdomain registered.
  */
-async function deployWorkerApp(workerName, dbName) {
+async function deployWorkerApp(workerName, dbName, env = process.env) {
   let attempt = 0;
   const maxAttempts = 3;
 
@@ -483,6 +659,7 @@ async function deployWorkerApp(workerName, dbName) {
         // while piping stdout/stderr so we can display in real-time AND capture URL.
         const child = spawn('npm', ['run', 'deploy'], {
           cwd: ROOT,
+          env,
           stdio: ['inherit', 'pipe', 'pipe'],
           shell: true,
         });
@@ -618,12 +795,17 @@ function saveLiveUrlToFile(url, workerName, dbName) {
 
 async function migrateCloudflareAccountMode() {
   const cfg = readCurrentConfig();
+  const cfToken = getCliArg('cf-token') || process.env.CLOUDFLARE_API_TOKEN || '';
+  const cfAccountId = getCliArg('cf-account-id') || process.env.CLOUDFLARE_ACCOUNT_ID || '';
+  const backupSqlArg = getCliArg('backup-sql') || '';
+  const wranglerEnv = buildWranglerEnv(process.env, { cfToken, cfAccountId });
+
   console.log('\n======================================================================');
   console.log('   DI CHUYỂN TOÀN BỘ DỮ LIỆU SANG TÀI KHOẢN CLOUDFLARE MỚI');
   console.log('======================================================================');
   console.log('Quy trình này sẽ:');
-  console.log('1. Sao lưu 100% dữ liệu (Audits, Lỗi 5S, Người dùng, Tiêu chí...) từ DB cũ.');
-  console.log('2. Đăng nhập vào Tài khoản Cloudflare MỚI.');
+  console.log('1. Chuẩn bị bản sao lưu 100% dữ liệu (từ file .sql hoặc D1 cũ).');
+  console.log('2. Kết nối vào Tài khoản Cloudflare MỚI.');
   console.log('3. Tự động tạo Database D1 & Kho ảnh R2 mới.');
   console.log('4. Nạp 100% dữ liệu cũ vào Database mới và xuất bản hệ thống.');
   console.log('5. Cập nhật và mở đường dẫn web mới.\n');
@@ -636,45 +818,77 @@ async function migrateCloudflareAccountMode() {
     process.exit(0);
   }
 
-  step('1/6. Xuất bản sao lưu dữ liệu toàn diện (Exporting Backup)...');
+  step('1/6. Chuẩn bị bản sao lưu dữ liệu (Backup SQL)...');
   const backupFile = path.join(ROOT, 'migration_temp_backup.sql');
+  let selectedBackupPath = '';
   let backupOk = false;
-  try {
-    run(`npx wrangler d1 export ${cfg.dbName} --remote --output=migration_temp_backup.sql`, { silent: true });
-    if (fs.existsSync(backupFile) && fs.statSync(backupFile).size > 50) {
+
+  if (backupSqlArg) {
+    const resolvedArg = path.isAbsolute(backupSqlArg) ? backupSqlArg : path.join(ROOT, backupSqlArg);
+    if (fs.existsSync(resolvedArg) && fs.statSync(resolvedArg).size > 50) {
+      selectedBackupPath = resolvedArg;
       backupOk = true;
-      ok(`Đã xuất bản sao lưu D1 thành công (${(fs.statSync(backupFile).size / 1024).toFixed(1)} KB).`);
+      ok(`Sử dụng file backup SQL đã chọn: ${resolvedArg}`);
+    } else {
+      warn(`Không tìm thấy file backup SQL tại: ${resolvedArg}`);
     }
-  } catch {}
+  }
+
+  if (!backupOk) {
+    try {
+      run(`npx wrangler d1 export ${cfg.dbName} --remote --output=migration_temp_backup.sql`, { silent: true });
+      if (fs.existsSync(backupFile) && fs.statSync(backupFile).size > 50) {
+        selectedBackupPath = backupFile;
+        backupOk = true;
+        ok(`Đã xuất bản sao lưu D1 thành công (${(fs.statSync(backupFile).size / 1024).toFixed(1)} KB).`);
+      }
+    } catch {}
+  }
 
   if (!backupOk) {
     warn('Không thể export trực tiếp từ Cloudflare cũ. Đang thử lấy dữ liệu từ Local D1...');
     try {
       run(`npx wrangler d1 export ${cfg.dbName} --local --output=migration_temp_backup.sql`, { silent: true });
       if (fs.existsSync(backupFile) && fs.statSync(backupFile).size > 50) {
+        selectedBackupPath = backupFile;
         backupOk = true;
         ok('Đã lấy dữ liệu sao lưu từ Local D1 thành công.');
       }
     } catch {}
   }
 
-  step('2/6. Đăng nhập vào Tài khoản Cloudflare MỚI...');
-  warn('Trình duyệt sẽ mở ra. Vui lòng đăng nhập vào TÀI KHOẢN MỚI và bấm "Allow"...');
-  try {
-    run('npx wrangler logout', { silent: true });
-  } catch {}
-  run('npx wrangler login');
-  ok('Đã kết nối tài khoản Cloudflare mới thành công!');
+  step('2/6. Kết nối vào Tài khoản Cloudflare MỚI...');
+  if (cfToken) {
+    let whoOut = '';
+    try {
+      whoOut = run('npx wrangler whoami', { silent: true, env: wranglerEnv });
+    } catch {}
+    const info = parseWranglerWhoami(whoOut);
+    if (!info.authenticated) {
+      console.error('❌ API Token của tài khoản Cloudflare mới không hợp lệ.');
+      rl.close();
+      process.exit(1);
+    }
+    ok(`Đã kết nối tài khoản Cloudflare mới bằng API Token (${maskSecret(cfToken)}).`);
+  } else {
+    warn('Trình duyệt sẽ mở ra. Vui lòng đăng nhập vào TÀI KHOẢN MỚI và bấm "Allow"...');
+    try {
+      run('npx wrangler logout', { silent: true, env: wranglerEnv });
+    } catch {}
+    run('npx wrangler login', { env: wranglerEnv });
+    ok('Đã kết nối tài khoản Cloudflare mới thành công!');
+  }
 
   step(`3/6. Khởi tạo Database D1 (${cfg.dbName}) trên tài khoản mới...`);
   let newDbId = null;
+  let migrateDbErr = '';
   try {
-    const out = run(`npx wrangler d1 create ${cfg.dbName}`, { silent: true });
-    const match = out.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
-    if (match) newDbId = match[0];
-  } catch {
+    const out = run(`npx wrangler d1 create ${cfg.dbName}`, { silent: true, env: wranglerEnv });
+    newDbId = extractD1Uuid(out);
+  } catch (e) {
+    migrateDbErr = String(e.stderr || e.stdout || e.message || '');
     try {
-      const listJson = run('npx wrangler d1 list --json', { silent: true });
+      const listJson = run('npx wrangler d1 list --json', { silent: true, env: wranglerEnv });
       const list = JSON.parse(listJson);
       const found = list.find((d) => d.name === cfg.dbName);
       if (found && found.uuid) newDbId = found.uuid;
@@ -683,12 +897,17 @@ async function migrateCloudflareAccountMode() {
 
   if (newDbId) {
     updateWranglerConfig({ workerName: cfg.workerName, dbName: cfg.dbName, dbId: newDbId, bucketName: cfg.bucketName });
-    ok(`Đã tạo Database D1 mới (${newDbId}) và cập nhật wrangler.jsonc.`);
+    ok(`Đã tạo/kết nối Database D1 mới (${newDbId}) và cập nhật wrangler.jsonc.`);
+  } else {
+    console.error(`❌ Không thể tạo hoặc kết nối Database D1 "${cfg.dbName}" trên tài khoản mới.`);
+    if (migrateDbErr) console.error(migrateDbErr);
+    rl.close();
+    process.exit(1);
   }
 
   step(`4/6. Khởi tạo Kho ảnh R2 (${cfg.bucketName}) trên tài khoản mới...`);
   try {
-    run(`npx wrangler r2 bucket create ${cfg.bucketName}`, { silent: true });
+    run(`npx wrangler r2 bucket create ${cfg.bucketName}`, { silent: true, env: wranglerEnv });
     ok(`Đã tạo kho ảnh R2: ${cfg.bucketName}.`);
   } catch (e) {
     const msg = String(e.stderr || e.stdout || e.message || '');
@@ -698,18 +917,22 @@ async function migrateCloudflareAccountMode() {
   }
 
   step('5/6. Khởi tạo cấu trúc bảng & Nạp 100% dữ liệu cũ vào tài khoản mới...');
-  run(`npx wrangler d1 migrations apply ${cfg.dbName} --remote`);
-  if (backupOk && fs.existsSync(backupFile)) {
+  run(`npx wrangler d1 migrations apply ${cfg.dbName} --remote --yes`, { env: wranglerEnv });
+  if (backupOk && selectedBackupPath && fs.existsSync(selectedBackupPath)) {
     try {
-      run(`npx wrangler d1 execute ${cfg.dbName} --remote --file=migration_temp_backup.sql`, { silent: true });
+      restoreBackupSqlToD1(cfg.dbName, true, selectedBackupPath, wranglerEnv);
       ok('✔ ĐÃ NẠP 100% DỮ LIỆU CŨ SANG TÀI KHOẢN MỚI THÀNH CÔNG!');
     } catch (e) {
       warn(`Lưu ý nạp dữ liệu: ${e.message}.`);
     } finally {
-      try { fs.unlinkSync(backupFile); } catch {}
+      if (fs.existsSync(backupFile)) {
+        try { fs.unlinkSync(backupFile); } catch {}
+      }
     }
   } else {
-    run(`npx wrangler d1 execute ${cfg.dbName} --remote --file=seed/sample_areas.sql`);
+    run(`npx wrangler d1 execute ${cfg.dbName} --remote --yes --file=seed/sample_areas.sql`, {
+      env: wranglerEnv,
+    });
     ok('Đã nạp 24 tiêu chí 5S và dữ liệu ban đầu vào tài khoản mới.');
   }
 
@@ -718,6 +941,7 @@ async function migrateCloudflareAccountMode() {
   try {
     execSync('npx wrangler secret put JWT_SECRET', {
       cwd: ROOT,
+      env: wranglerEnv,
       input: jwtSecret,
       stdio: ['pipe', 'ignore', 'ignore'],
       encoding: 'utf-8',
@@ -725,7 +949,7 @@ async function migrateCloudflareAccountMode() {
   } catch {}
 
   step('6/6. Đóng gói & Triển khai Worker lên tài khoản Cloudflare mới (npm run deploy)...');
-  const deploySuccess = await deployWorkerApp(cfg.workerName, cfg.dbName);
+  const deploySuccess = await deployWorkerApp(cfg.workerName, cfg.dbName, wranglerEnv);
   rl.close();
   process.exit(deploySuccess ? 0 : 1);
 }

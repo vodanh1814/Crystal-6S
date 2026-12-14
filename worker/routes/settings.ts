@@ -653,7 +653,9 @@ async function resolveCloudflareConfig(env: Env): Promise<ResolvedCloudflareConf
       if (r.key === 'cf_account_id' && !accountId && r.value) {
         accountId = r.value.trim();
       } else if (r.key === 'cf_api_token' && !apiToken && r.value) {
-        apiToken = (await decryptSecret(r.value.trim(), env.JWT_SECRET)).trim();
+        try {
+          apiToken = (await decryptSecret(r.value.trim(), env.JWT_SECRET)).trim();
+        } catch {}
       } else if (r.key === 'cf_custom_domain' && r.value) {
         customDomain = r.value.trim();
       } else if (r.key === 'cf_worker_name' && r.value) {

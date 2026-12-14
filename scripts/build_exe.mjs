@@ -215,6 +215,7 @@ namespace Crystal5SInstaller
     {
         private bool isDark = true;
         private string lang = "vi";
+        private string lastLiveUrl = "";
         private Process activeProcess = null;
 
         // UI Elements for Dynamic Theme & Language Switching
@@ -259,6 +260,16 @@ namespace Crystal5SInstaller
         private RadioButton rbSeedYes;
         private RadioButton rbSeedNo;
 
+        private TextBlock lblCfSection;
+        private TextBlock lblCfAccountId;
+        private TextBox txtCfAccountId;
+        private TextBlock lblCfToken;
+        private TextBox txtCfToken;
+        private CheckBox chkRelogin;
+        private TextBlock lblBackupSql;
+        private TextBox txtBackupSql;
+        private Button btnBrowseBackup;
+
         private Button btnLocal;
         private Button btnCloud;
         private Button btnOpenWeb;
@@ -269,10 +280,10 @@ namespace Crystal5SInstaller
 
         public InstallerWindow()
         {
-            this.Width = 940;
-            this.Height = 640;
-            this.MinWidth = 880;
-            this.MinHeight = 600;
+            this.Width = 980;
+            this.Height = 760;
+            this.MinWidth = 920;
+            this.MinHeight = 700;
             this.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             this.FontFamily = new FontFamily("Segoe UI");
             this.UseLayoutRounding = true;
@@ -578,6 +589,54 @@ namespace Crystal5SInstaller
             rightStack.Children.Add(rbSeedYes);
             rightStack.Children.Add(rbSeedNo);
 
+            // Cloudflare Auth & Backup Restore Section
+            lblCfSection = new TextBlock() { FontSize = 12, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 10, 0, 6) };
+            rightStack.Children.Add(lblCfSection);
+
+            Grid cfCredGrid = new Grid();
+            cfCredGrid.ColumnDefinitions.Add(new ColumnDefinition() { Width = new GridLength(1, GridUnitType.Star) });
+            cfCredGrid.ColumnDefinitions.Add(new ColumnDefinition() { Width = new GridLength(10) });
+            cfCredGrid.ColumnDefinitions.Add(new ColumnDefinition() { Width = new GridLength(1, GridUnitType.Star) });
+
+            StackPanel cfAccCol = new StackPanel();
+            lblCfAccountId = CreateFieldLabel();
+            txtCfAccountId = CreateInputBox("");
+            cfAccCol.Children.Add(lblCfAccountId);
+            cfAccCol.Children.Add(txtCfAccountId);
+            Grid.SetColumn(cfAccCol, 0);
+            cfCredGrid.Children.Add(cfAccCol);
+
+            StackPanel cfTokCol = new StackPanel();
+            lblCfToken = CreateFieldLabel();
+            txtCfToken = CreateInputBox("");
+            cfTokCol.Children.Add(lblCfToken);
+            cfTokCol.Children.Add(txtCfToken);
+            Grid.SetColumn(cfTokCol, 2);
+            cfCredGrid.Children.Add(cfTokCol);
+
+            rightStack.Children.Add(cfCredGrid);
+
+            chkRelogin = new CheckBox() { IsChecked = false, FontSize = 11.5, Margin = new Thickness(0, 7, 0, 6), Cursor = Cursors.Hand };
+            rightStack.Children.Add(chkRelogin);
+
+            lblBackupSql = CreateFieldLabel();
+            rightStack.Children.Add(lblBackupSql);
+
+            Grid backupRow = new Grid();
+            backupRow.ColumnDefinitions.Add(new ColumnDefinition() { Width = new GridLength(1, GridUnitType.Star) });
+            backupRow.ColumnDefinitions.Add(new ColumnDefinition() { Width = new GridLength(6) });
+            backupRow.ColumnDefinitions.Add(new ColumnDefinition() { Width = GridLength.Auto });
+
+            txtBackupSql = CreateInputBox("");
+            Grid.SetColumn(txtBackupSql, 0);
+            backupRow.Children.Add(txtBackupSql);
+
+            btnBrowseBackup = CreateSmallButton();
+            btnBrowseBackup.Click += (s, e) => BrowseBackupFile();
+            Grid.SetColumn(btnBrowseBackup, 2);
+            backupRow.Children.Add(btnBrowseBackup);
+            rightStack.Children.Add(backupRow);
+
             Grid.SetColumn(cardRight, 2);
             cardsGrid.Children.Add(cardRight);
 
@@ -604,6 +663,11 @@ namespace Crystal5SInstaller
 
             btnOpenWeb = CreatePrimaryActionButton(Color.FromRgb(51, 65, 85), Colors.White);
             btnOpenWeb.Click += (s, e) => {
+                if (!string.IsNullOrEmpty(lastLiveUrl) && lastLiveUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                {
+                    try { Process.Start(lastLiveUrl); } catch { }
+                    return;
+                }
                 string p = (txtPort.Text ?? "5173").Trim();
                 if (string.IsNullOrEmpty(p)) p = "5173";
                 try { Process.Start("http://localhost:" + p); } catch { }
@@ -731,6 +795,16 @@ namespace Crystal5SInstaller
             catch { }
         }
 
+        private void BrowseBackupFile()
+        {
+            WinForms.OpenFileDialog ofd = new WinForms.OpenFileDialog();
+            ofd.Filter = "SQL Backup Files (*.sql)|*.sql|All Files (*.*)|*.*";
+            if (ofd.ShowDialog() == WinForms.DialogResult.OK)
+            {
+                txtBackupSql.Text = ofd.FileName;
+            }
+        }
+
         private void BrowseLogoFile()
         {
             WinForms.OpenFileDialog ofd = new WinForms.OpenFileDialog();
@@ -794,9 +868,16 @@ namespace Crystal5SInstaller
                 rbSeedYes.Content = "✔ Nạp sẵn 16 khu vực mẫu (KNI, GQC, WH, DYE...)";
                 rbSeedNo.Content = "✕ Để trống hoàn toàn (Admin tự khai báo khu vực mới)";
 
+                lblCfSection.Text = "4. CHUYỂN TÀI KHOẢN CLOUDFLARE & KHÔI PHỤC BACKUP";
+                lblCfAccountId.Text = "Cloudflare Account ID (tùy chọn):";
+                lblCfToken.Text = "Cloudflare API Token (tùy chọn):";
+                chkRelogin.Content = "Đăng xuất tài khoản Cloudflare cũ & đăng nhập tài khoản mới";
+                lblBackupSql.Text = "File Backup dữ liệu (.sql - tùy chọn để khôi phục):";
+                btnBrowseBackup.Content = "Chọn .sql...";
+
                 btnLocal.Content = "▶ CÀI ĐẶT & CHẠY LOCAL (MẠNG LAN)";
                 btnCloud.Content = "☁ ĐƯA LÊN CLOUDFLARE (INTERNET)";
-                btnOpenWeb.Content = "🌐 Mở Web LAN";
+                btnOpenWeb.Content = "🌐 Mở Web";
                 lblStatus.Text = "✔ Sẵn sàng. Toàn bộ cấu hình Công ty, Admin & Hệ thống nằm gọn trong 1 màn hình.";
 
                 if (string.IsNullOrEmpty(txtLog.Text) || txtLog.Text.StartsWith("[System Ready]"))
@@ -831,6 +912,13 @@ namespace Crystal5SInstaller
                 lblSeed.Text = "Initial Production Areas Data:";
                 rbSeedYes.Content = "✔ Seed 16 sample areas (KNI, GQC, WH, DYE...)";
                 rbSeedNo.Content = "✕ Start empty (Admin creates custom areas)";
+
+                lblCfSection.Text = "4. CLOUDFLARE ACCOUNT SWITCH & BACKUP RESTORE";
+                lblCfAccountId.Text = "Cloudflare Account ID (optional):";
+                lblCfToken.Text = "Cloudflare API Token (optional):";
+                chkRelogin.Content = "Sign out old Cloudflare account & log in to a new account";
+                lblBackupSql.Text = "Database Backup File (.sql - optional restore):";
+                btnBrowseBackup.Content = "Browse .sql...";
 
                 btnLocal.Content = "▶ INSTALL & RUN LOCAL (LAN SERVER)";
                 btnCloud.Content = "☁ DEPLOY TO CLOUDFLARE (INTERNET)";
@@ -882,18 +970,21 @@ namespace Crystal5SInstaller
             lblSecBrand.Foreground = accent;
             lblSecAdmin.Foreground = accent;
             lblSecSys.Foreground = accent;
+            lblCfSection.Foreground = accent;
 
             TextBlock[] labels = new TextBlock[]
             {
                 lblCompany, lblLogo, lblAdminName, lblAdminUser, lblAdminPass,
-                lblDir, lblSlug, lblPort, lblTarget, lblSeed
+                lblDir, lblSlug, lblPort, lblTarget, lblSeed,
+                lblCfAccountId, lblCfToken, lblBackupSql
             };
             foreach (TextBlock tb in labels) tb.Foreground = fgPrimary;
 
             TextBox[] inputs = new TextBox[]
             {
                 txtCompany, txtLogo, txtAdminName, txtAdminUser, txtAdminPass,
-                txtDir, txtSlug, txtPort, txtTarget
+                txtDir, txtSlug, txtPort, txtTarget,
+                txtCfAccountId, txtCfToken, txtBackupSql
             };
             foreach (TextBox box in inputs)
             {
@@ -915,8 +1006,13 @@ namespace Crystal5SInstaller
             btnBrowseDir.Foreground = fgPrimary;
             btnBrowseDir.BorderBrush = borderCard;
 
+            btnBrowseBackup.Background = bgSecondaryBtn;
+            btnBrowseBackup.Foreground = fgPrimary;
+            btnBrowseBackup.BorderBrush = borderCard;
+
             rbSeedYes.Foreground = fgPrimary;
             rbSeedNo.Foreground = fgPrimary;
+            chkRelogin.Foreground = fgPrimary;
 
             btnOpenWeb.Background = bgSecondaryBtn;
             btnOpenWeb.Foreground = fgPrimary;
@@ -937,6 +1033,11 @@ namespace Crystal5SInstaller
                 return;
             }
             string clean = Regex.Replace(line, @"\\x1B\\[[0-9;]*[a-zA-Z]", "");
+            Match urlMatch = Regex.Match(clean, @"LIVE URL:\\s*(https://[^\\s]+)", RegexOptions.IgnoreCase);
+            if (urlMatch.Success)
+            {
+                lastLiveUrl = urlMatch.Groups[1].Value.Trim();
+            }
             txtLog.AppendText(clean + Environment.NewLine);
             txtLog.ScrollToEnd();
         }
@@ -1001,6 +1102,10 @@ namespace Crystal5SInstaller
                 string port = (txtPort.Text ?? "5173").Trim();
                 if (string.IsNullOrEmpty(port)) port = "5173";
                 string targetScore = (txtTarget.Text ?? "90").Trim();
+                string cfAccountId = (txtCfAccountId.Text ?? "").Trim();
+                string cfToken = (txtCfToken.Text ?? "").Trim();
+                bool reloginFlag = (chkRelogin.IsChecked == true);
+                string backupSql = (txtBackupSql.Text ?? "").Trim();
 
                 if (!string.IsNullOrEmpty(adminPass) && adminPass.Length < 6)
                 {
@@ -1012,6 +1117,7 @@ namespace Crystal5SInstaller
                     return;
                 }
 
+                lastLiveUrl = "";
                 txtLog.Clear();
                 ExtractEmbeddedPayload(targetDir);
 
@@ -1035,6 +1141,40 @@ namespace Crystal5SInstaller
                     lang
                 );
 
+                if (!string.IsNullOrEmpty(backupSql))
+                {
+                    args += string.Format(" --backup-sql=\\"{0}\\"", backupSql.Replace("\\"", ""));
+                }
+
+                if (mode == "cloud" && string.IsNullOrEmpty(cfToken))
+                {
+                    if (reloginFlag)
+                    {
+                        args += " --relogin";
+                    }
+
+                    ProcessStartInfo interactivePsi = new ProcessStartInfo()
+                    {
+                        FileName = "cmd.exe",
+                        Arguments = "/k chcp 65001 >nul && node " + args,
+                        WorkingDirectory = targetDir,
+                        UseShellExecute = true,
+                        CreateNoWindow = false
+                    };
+                    activeProcess = Process.Start(interactivePsi);
+
+                    AppendLog(lang == "vi"
+                        ? "▶ Đã mở cửa sổ Terminal tương tác để đăng nhập Cloudflare qua trình duyệt và triển khai."
+                        : "▶ Opened an interactive Terminal window for browser Cloudflare OAuth login and deployment.");
+                    AppendLog(lang == "vi"
+                        ? "ℹ Vui lòng hoàn tất đăng nhập / chọn tài khoản trong cửa sổ Terminal mới mở."
+                        : "ℹ Please complete Cloudflare login / account selection in the newly opened Terminal window.");
+                    lblStatus.Text = lang == "vi"
+                        ? "☁ Đang triển khai Cloudflare trong cửa sổ Terminal tương tác..."
+                        : "☁ Deploying to Cloudflare in the interactive Terminal window...";
+                    return;
+                }
+
                 ProcessStartInfo psi = new ProcessStartInfo()
                 {
                     FileName = "cmd.exe",
@@ -1047,6 +1187,15 @@ namespace Crystal5SInstaller
                     StandardOutputEncoding = Encoding.UTF8,
                     StandardErrorEncoding = Encoding.UTF8
                 };
+
+                if (mode == "cloud" && !string.IsNullOrEmpty(cfToken))
+                {
+                    psi.EnvironmentVariables["CLOUDFLARE_API_TOKEN"] = cfToken;
+                    if (!string.IsNullOrEmpty(cfAccountId))
+                    {
+                        psi.EnvironmentVariables["CLOUDFLARE_ACCOUNT_ID"] = cfAccountId;
+                    }
+                }
 
                 activeProcess = new Process();
                 activeProcess.StartInfo = psi;
