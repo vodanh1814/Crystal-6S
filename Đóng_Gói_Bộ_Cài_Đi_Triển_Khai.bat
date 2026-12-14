@@ -6,7 +6,7 @@ echo ======================================================================
 echo   ĐANG ĐÓNG GÓI BỘ CÀI ĐẶT SẠCH (BỎ QUA NODE_MODULES ^& DỮ LIỆU CŨ)...
 echo ======================================================================
 powershell -NoProfile -Command ^
-  "$exclude = @('node_modules', '.wrangler', 'dist', '.dev.vars', 'Crystal_5S_Installer.zip', '*.tsbuildinfo', 'cookies*.txt');" ^
+  "$exclude = @('node_modules', '.wrangler', 'dist', '.dev.vars', '.r2_migration_cache', 'Crystal_5S_Installer.zip', '*.tsbuildinfo', 'cookies*.txt');" ^
   "$files = Get-ChildItem -Path . -Exclude $exclude;" ^
   "if (Test-Path 'Crystal_5S_Installer.zip') { Remove-Item 'Crystal_5S_Installer.zip' -Force };" ^
   "Compress-Archive -Path $files.FullName -DestinationPath 'Crystal_5S_Installer.zip' -Force;" ^

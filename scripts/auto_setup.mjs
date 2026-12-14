@@ -12,6 +12,8 @@ import {
   extractD1Uuid,
   maskSecret,
   sanitizeBackupSqlForD1,
+  clearWranglerAccountCache,
+  isR2NotEnabledError,
 } from './lib/setupHelpers.mjs';
 
 const ROOT = process.cwd();
@@ -379,6 +381,59 @@ async function setupLocalMode() {
   });
 }
 
+async function ensureR2BucketWithPrompt(bucketName, wranglerEnv) {
+  const tryCreate = () => {
+    run(`npx wrangler r2 bucket create ${bucketName}`, { silent: true, env: wranglerEnv });
+    ok(`Đã tạo kho ảnh R2: ${bucketName}.`);
+  };
+
+  try {
+    tryCreate();
+    return true;
+  } catch (e) {
+    const msg = String(e.stderr || e.stdout || e.message || '');
+    if (msg.includes('already exists') || msg.includes('10004')) {
+      ok(`Kho ảnh R2 (${bucketName}) đã tồn tại sẵn.`);
+      return true;
+    }
+
+    if (isR2NotEnabledError(msg)) {
+      const accountId = wranglerEnv.CLOUDFLARE_ACCOUNT_ID || '';
+      const r2Url = accountId
+        ? `https://dash.cloudflare.com/${accountId}/r2/overview`
+        : 'https://dash.cloudflare.com/?to=/:account/r2/overview';
+
+      warn('Tài khoản Cloudflare mới chưa kích hoạt R2 Object Storage (miễn phí 10 GB/tháng).');
+      console.log(`   🌐 Đang mở trang kích hoạt R2 trên trình duyệt: ${r2Url}`);
+      console.log('   👉 Hãy bấm "Enable R2" / "Get Started" (chọn gói Free) rồi quay lại đây.');
+
+      if (process.stdin.isTTY) {
+        try {
+          execSync(`start ${r2Url}`, { stdio: 'ignore', shell: 'cmd.exe' });
+        } catch {}
+        await ask('   Nhấn Enter sau khi đã bấm Enable R2 trên Cloudflare Dashboard để thử tạo lại Bucket...');
+        try {
+          tryCreate();
+          return true;
+        } catch (retryErr) {
+          const retryMsg = String(retryErr.stderr || retryErr.stdout || retryErr.message || '');
+          if (retryMsg.includes('already exists') || retryMsg.includes('10004')) {
+            ok(`Kho ảnh R2 (${bucketName}) đã tồn tại sẵn.`);
+            return true;
+          }
+          warn(`Chưa tạo được kho ảnh R2 (${bucketName}): ${retryMsg.slice(0, 180)}`);
+          return false;
+        }
+      }
+      warn(`Vui lòng mở ${r2Url} để bấm Enable R2 trước khi upload ảnh.`);
+      return false;
+    }
+
+    warn('Lưu ý: Nếu tài khoản Cloudflare chưa bật R2, hãy bấm Enable R2 trong Cloudflare Dashboard.');
+    return false;
+  }
+}
+
 async function setupCloudflareMode() {
   const currentCfg = readCurrentConfig();
   const cliComp = getCliArg('company');
@@ -444,6 +499,7 @@ async function setupCloudflareMode() {
   ensureLocalEnv();
 
   step('2/7. Kiểm tra xác thực tài khoản Cloudflare...');
+  clearWranglerAccountCache(ROOT);
   if (cfToken) {
     console.log(`   ℹ Đang xác thực bằng Cloudflare API Token (${maskSecret(cfToken)})...`);
     let whoOut = '';
@@ -459,9 +515,12 @@ async function setupCloudflareMode() {
       rl.close();
       process.exit(1);
     }
+    if (!cfAccountId && info.accountId) {
+      wranglerEnv.CLOUDFLARE_ACCOUNT_ID = info.accountId;
+    }
     ok(
       `Đã kết nối Cloudflare bằng API Token${info.accountName ? `: ${info.accountName}` : ''}${
-        info.accountId || cfAccountId ? ` (Account ID: ${info.accountId || cfAccountId})` : ''
+        wranglerEnv.CLOUDFLARE_ACCOUNT_ID ? ` (Account ID: ${wranglerEnv.CLOUDFLARE_ACCOUNT_ID})` : ''
       }.`
     );
   } else {
@@ -470,8 +529,10 @@ async function setupCloudflareMode() {
       try {
         run('npx wrangler logout', { silent: true, env: wranglerEnv });
       } catch {}
+      clearWranglerAccountCache(ROOT);
       warn('Trình duyệt sẽ mở ra. Hãy đăng nhập TÀI KHOẢN CLOUDFLARE MỚI và bấm "Allow"...');
       run('npx wrangler login', { env: wranglerEnv });
+      clearWranglerAccountCache(ROOT);
     } else {
       let whoOut = '';
       try {
@@ -492,13 +553,16 @@ async function setupCloudflareMode() {
             try {
               run('npx wrangler logout', { silent: true, env: wranglerEnv });
             } catch {}
+            clearWranglerAccountCache(ROOT);
             warn('Trình duyệt sẽ mở ra. Hãy đăng nhập TÀI KHOẢN CLOUDFLARE MỚI và bấm "Allow"...');
             run('npx wrangler login', { env: wranglerEnv });
+            clearWranglerAccountCache(ROOT);
           }
         }
       } else {
         warn('Trình duyệt sẽ mở ra. Hãy bấm "Allow" để cấp quyền cho Cloudflare...');
         run('npx wrangler login', { env: wranglerEnv });
+        clearWranglerAccountCache(ROOT);
       }
     }
 
@@ -512,9 +576,12 @@ async function setupCloudflareMode() {
       rl.close();
       process.exit(1);
     }
+    if (!cfAccountId && verified.accountId) {
+      wranglerEnv.CLOUDFLARE_ACCOUNT_ID = verified.accountId;
+    }
     ok(
       `Xác nhận tài khoản triển khai: ${verified.email || verified.accountName || 'OK'}${
-        verified.accountId ? ` (${verified.accountId})` : ''
+        wranglerEnv.CLOUDFLARE_ACCOUNT_ID ? ` (${wranglerEnv.CLOUDFLARE_ACCOUNT_ID})` : ''
       }`
     );
   }
@@ -563,17 +630,7 @@ async function setupCloudflareMode() {
   }
 
   step(`4/7. Khởi tạo Kho lưu trữ hình ảnh R2 (${bucketName})...`);
-  try {
-    run(`npx wrangler r2 bucket create ${bucketName}`, { silent: true, env: wranglerEnv });
-    ok(`Đã tạo kho ảnh R2: ${bucketName}.`);
-  } catch (e) {
-    const msg = String(e.stderr || e.stdout || e.message || '');
-    if (msg.includes('already exists') || msg.includes('10004')) {
-      ok(`Kho ảnh R2 (${bucketName}) đã tồn tại sẵn.`);
-    } else {
-      warn('Lưu ý: Nếu tài khoản Cloudflare chưa bật R2, hãy bấm Enable R2 trong Cloudflare Dashboard.');
-    }
-  }
+  await ensureR2BucketWithPrompt(bucketName, wranglerEnv);
 
   step('5/7. Cài khóa bảo mật JWT_SECRET lên Cloudflare...');
   const jwtSecret = 's5-prod-' + crypto.randomBytes(24).toString('hex');
@@ -723,7 +780,7 @@ async function deployWorkerApp(workerName, dbName, env = process.env) {
         deployOut.match(/dash\.cloudflare\.com\/([a-f0-9]{32})/i) ||
         deployOut.match(/dash\.cloudflare\.com\/([a-zA-Z0-9_-]+)/i) ||
         deployOut.match(/account id[:\s]+([a-f0-9]{32})/i);
-      const accountId = accountMatch ? accountMatch[1] : '';
+      const accountId = (accountMatch ? accountMatch[1] : '') || env.CLOUDFLARE_ACCOUNT_ID || '';
 
       // Cloudflare has deprecated the old /workers/onboarding URL in the new dashboard layout.
       // The current official Dashboard page is /workers-and-pages (with "Your subdomain" widget on the right sidebar)
@@ -858,6 +915,7 @@ async function migrateCloudflareAccountMode() {
   }
 
   step('2/6. Kết nối vào Tài khoản Cloudflare MỚI...');
+  clearWranglerAccountCache(ROOT);
   if (cfToken) {
     let whoOut = '';
     try {
@@ -869,14 +927,37 @@ async function migrateCloudflareAccountMode() {
       rl.close();
       process.exit(1);
     }
+    if (!cfAccountId && info.accountId) {
+      wranglerEnv.CLOUDFLARE_ACCOUNT_ID = info.accountId;
+    }
     ok(`Đã kết nối tài khoản Cloudflare mới bằng API Token (${maskSecret(cfToken)}).`);
   } else {
     warn('Trình duyệt sẽ mở ra. Vui lòng đăng nhập vào TÀI KHOẢN MỚI và bấm "Allow"...');
     try {
       run('npx wrangler logout', { silent: true, env: wranglerEnv });
     } catch {}
+    clearWranglerAccountCache(ROOT);
     run('npx wrangler login', { env: wranglerEnv });
-    ok('Đã kết nối tài khoản Cloudflare mới thành công!');
+    clearWranglerAccountCache(ROOT);
+
+    let verifyOut = '';
+    try {
+      verifyOut = run('npx wrangler whoami', { silent: true, env: wranglerEnv });
+    } catch {}
+    const verified = parseWranglerWhoami(verifyOut);
+    if (!verified.authenticated) {
+      console.error('❌ Chưa hoàn tất đăng nhập tài khoản Cloudflare mới.');
+      rl.close();
+      process.exit(1);
+    }
+    if (!cfAccountId && verified.accountId) {
+      wranglerEnv.CLOUDFLARE_ACCOUNT_ID = verified.accountId;
+    }
+    ok(
+      `Đã kết nối tài khoản Cloudflare mới: ${verified.email || verified.accountName || 'OK'}${
+        wranglerEnv.CLOUDFLARE_ACCOUNT_ID ? ` (${wranglerEnv.CLOUDFLARE_ACCOUNT_ID})` : ''
+      }`
+    );
   }
 
   step(`3/6. Khởi tạo Database D1 (${cfg.dbName}) trên tài khoản mới...`);
@@ -906,15 +987,7 @@ async function migrateCloudflareAccountMode() {
   }
 
   step(`4/6. Khởi tạo Kho ảnh R2 (${cfg.bucketName}) trên tài khoản mới...`);
-  try {
-    run(`npx wrangler r2 bucket create ${cfg.bucketName}`, { silent: true, env: wranglerEnv });
-    ok(`Đã tạo kho ảnh R2: ${cfg.bucketName}.`);
-  } catch (e) {
-    const msg = String(e.stderr || e.stdout || e.message || '');
-    if (msg.includes('already exists') || msg.includes('10004')) {
-      ok(`Kho ảnh R2 (${cfg.bucketName}) đã sẵn sàng.`);
-    }
-  }
+  await ensureR2BucketWithPrompt(cfg.bucketName, wranglerEnv);
 
   step('5/6. Khởi tạo cấu trúc bảng & Nạp 100% dữ liệu cũ vào tài khoản mới...');
   run(`npx wrangler d1 migrations apply ${cfg.dbName} --remote --yes`, { env: wranglerEnv });

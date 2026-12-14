@@ -1,7 +1,10 @@
 /**
  * Pure helper utilities for Crystal 5S Audit CLI/EXE Setup, Cloudflare account
- * switching, and D1 backup SQL sanitization.
+ * switching, R2 photo migration, and D1 backup SQL sanitization.
  */
+
+import fs from 'node:fs';
+import path from 'node:path';
 
 export const RESTORE_DELETE_ORDER = [
   'photos',
@@ -237,4 +240,173 @@ export function sanitizeBackupSqlForD1(rawSql) {
     hasUsers: tablesFoundSet.has('users'),
     strippedSecrets,
   };
+}
+
+/**
+ * Deletes Wrangler's stale cached account selection file so switching Cloudflare
+ * accounts does not send API requests to an old account ID (error code 10000).
+ */
+export function clearWranglerAccountCache(rootDir) {
+  const cachePath = path.join(
+    rootDir,
+    'node_modules',
+    '.cache',
+    'wrangler',
+    'wrangler-account.json'
+  );
+  if (!fs.existsSync(cachePath)) {
+    return false;
+  }
+  try {
+    fs.unlinkSync(cachePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function parseSqlTupleValues(tupleBody) {
+  const values = [];
+  let i = 0;
+  const len = tupleBody.length;
+
+  while (i < len) {
+    while (i < len && /\s/.test(tupleBody[i])) i++;
+    if (i >= len) break;
+
+    if (tupleBody[i] === "'") {
+      i++;
+      let str = '';
+      while (i < len) {
+        if (tupleBody[i] === "'") {
+          if (i + 1 < len && tupleBody[i + 1] === "'") {
+            str += "'";
+            i += 2;
+          } else {
+            i++;
+            break;
+          }
+        } else {
+          str += tupleBody[i];
+          i++;
+        }
+      }
+      values.push(str);
+      while (i < len && tupleBody[i] !== ',') i++;
+      if (i < len && tupleBody[i] === ',') i++;
+    } else {
+      let token = '';
+      while (i < len && tupleBody[i] !== ',') {
+        token += tupleBody[i];
+        i++;
+      }
+      const trimmed = token.trim();
+      values.push(/^null$/i.test(trimmed) ? null : trimmed);
+      if (i < len && tupleBody[i] === ',') i++;
+    }
+  }
+
+  return values;
+}
+
+function extractSqlTupleStrings(valuesExpr) {
+  const tuples = [];
+  let inQuote = false;
+  let depth = 0;
+  let start = -1;
+
+  for (let i = 0; i < valuesExpr.length; i++) {
+    const ch = valuesExpr[i];
+    if (inQuote) {
+      if (ch === "'") {
+        if (i + 1 < valuesExpr.length && valuesExpr[i + 1] === "'") {
+          i++;
+        } else {
+          inQuote = false;
+        }
+      }
+      continue;
+    }
+    if (ch === "'") {
+      inQuote = true;
+    } else if (ch === '(') {
+      if (depth === 0) start = i + 1;
+      depth++;
+    } else if (ch === ')') {
+      depth--;
+      if (depth === 0 && start !== -1) {
+        tuples.push(valuesExpr.slice(start, i));
+        start = -1;
+      }
+    }
+  }
+
+  return tuples;
+}
+
+/**
+ * Extracts unique non-empty `r2_key` values from `INSERT INTO photos ...`
+ * statements inside a Crystal 5S SQL backup or `wrangler d1 export` dump.
+ */
+export function extractPhotoKeysFromBackupSql(rawSql) {
+  const normalized = String(rawSql || '')
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n');
+
+  const keys = [];
+  const seen = new Set();
+  const stmtRegex =
+    /^\s*INSERT(?:\s+OR\s+(?:REPLACE|IGNORE))?\s+INTO\s+["'`]?photos["'`]?\s*(?:\(([^)]*)\))?\s*VALUES\s*(.+?)\s*;?\s*$/gim;
+
+  let match;
+  while ((match = stmtRegex.exec(normalized)) !== null) {
+    const colListRaw = match[1];
+    const valuesExpr = match[2];
+
+    let r2KeyIdx = 3; // Default positional index in photos(id, finding_id, kind, r2_key, uploaded_by, created_at)
+    if (colListRaw) {
+      const cols = colListRaw
+        .split(',')
+        .map((c) => c.trim().replace(/^["'`]|["'`]$/g, '').toLowerCase());
+      const foundIdx = cols.indexOf('r2_key');
+      if (foundIdx === -1) continue;
+      r2KeyIdx = foundIdx;
+    }
+
+    const tuples = extractSqlTupleStrings(valuesExpr);
+    for (const tuple of tuples) {
+      const parsed = parseSqlTupleValues(tuple);
+      const rawKey = parsed[r2KeyIdx];
+      if (typeof rawKey === 'string') {
+        const cleanKey = rawKey.trim();
+        if (cleanKey && !seen.has(cleanKey)) {
+          seen.add(cleanKey);
+          keys.push(cleanKey);
+        }
+      }
+    }
+  }
+
+  return keys;
+}
+
+/**
+ * Infers HTTP Content-Type from an R2 photo key's file extension.
+ */
+export function guessPhotoContentType(r2Key) {
+  const ext = path.extname(String(r2Key || '').trim()).toLowerCase();
+  if (ext === '.png') return 'image/png';
+  if (ext === '.webp') return 'image/webp';
+  if (ext === '.gif') return 'image/gif';
+  if (ext === '.svg') return 'image/svg+xml';
+  return 'image/jpeg';
+}
+
+/**
+ * Detects Cloudflare API error 10042 ("Please enable R2 through the Cloudflare Dashboard").
+ */
+export function isR2NotEnabledError(output) {
+  const text = String(output || '');
+  return text.includes('10042') || /please enable r2/i.test(text);
 }

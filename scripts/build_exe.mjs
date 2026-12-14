@@ -179,10 +179,10 @@ console.log('2/4. Đang nén mã nguồn sạch thành gói nhúng (payload.zip)
 if (fs.existsSync(PAYLOAD_ZIP)) fs.unlinkSync(PAYLOAD_ZIP);
 try {
   // Use Windows built-in bsdtar for 100x faster, non-locking zip creation
-  execSync(`tar -a -c -f "${PAYLOAD_ZIP}" --exclude=node_modules --exclude=.wrangler --exclude=dist --exclude=.dev.vars --exclude=.git --exclude=.exe_build --exclude=Crystal_5S_Installer.zip --exclude=Crystal_5S_Setup.exe --exclude=*.tsbuildinfo --exclude=cookies*.txt --exclude=.tmp* .`, { stdio: 'inherit' });
+  execSync(`tar -a -c -f "${PAYLOAD_ZIP}" --exclude=node_modules --exclude=.wrangler --exclude=dist --exclude=.dev.vars --exclude=.git --exclude=.exe_build --exclude=.r2_migration_cache --exclude=Crystal_5S_Installer.zip --exclude=Crystal_5S_Setup.exe --exclude=*.tsbuildinfo --exclude=cookies*.txt --exclude=.tmp* .`, { stdio: 'inherit' });
 } catch {
   const psZipCmd = `
-    $exclude = @('node_modules', '.wrangler', 'dist', '.dev.vars', '.git', '.exe_build', 'Crystal_5S_Installer.zip', 'Crystal_5S_Setup.exe', '*.tsbuildinfo', 'cookies*.txt', '.tmp*');
+    $exclude = @('node_modules', '.wrangler', 'dist', '.dev.vars', '.git', '.exe_build', '.r2_migration_cache', 'Crystal_5S_Installer.zip', 'Crystal_5S_Setup.exe', '*.tsbuildinfo', 'cookies*.txt', '.tmp*');
     $files = Get-ChildItem -Path '${ROOT}' -Exclude $exclude;
     Compress-Archive -Path $files.FullName -DestinationPath '${PAYLOAD_ZIP}' -CompressionLevel Optimal -Force;
   `;
@@ -216,6 +216,8 @@ namespace Crystal5SInstaller
         private bool isDark = true;
         private string lang = "vi";
         private string lastLiveUrl = "";
+        private bool slugLockedFromConfig = false;
+        private bool isAutoUpdatingSlug = false;
         private Process activeProcess = null;
 
         // UI Elements for Dynamic Theme & Language Switching
@@ -420,9 +422,15 @@ namespace Crystal5SInstaller
             txtCompany = CreateInputBox("CRYSTAL");
             txtCompany.FontWeight = FontWeights.Bold;
             txtCompany.TextChanged += (s, e) => {
+                if (slugLockedFromConfig) return;
                 string slug = Regex.Replace((txtCompany.Text ?? "").ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
                 if (string.IsNullOrEmpty(slug)) slug = "crystal";
-                if (txtSlug != null) txtSlug.Text = slug;
+                if (txtSlug != null)
+                {
+                    isAutoUpdatingSlug = true;
+                    txtSlug.Text = slug;
+                    isAutoUpdatingSlug = false;
+                }
             };
             brandFields.Children.Add(lblCompany);
             brandFields.Children.Add(txtCompany);
@@ -551,9 +559,34 @@ namespace Crystal5SInstaller
             dirRow.Children.Add(btnBrowseDir);
             rightStack.Children.Add(dirRow);
 
+            string defaultSlug = "crystal";
+            try
+            {
+                string wranglerFile = Path.Combine(defaultDir, "wrangler.jsonc");
+                if (File.Exists(wranglerFile))
+                {
+                    string wRaw = File.ReadAllText(wranglerFile);
+                    Match mDb = Regex.Match(wRaw, "\\"database_name\\"\\\\s*:\\\\s*\\"([^\\"]+)\\"");
+                    if (mDb.Success)
+                    {
+                        string dbVal = mDb.Groups[1].Value.Trim();
+                        string parsedSlug = Regex.Replace(dbVal, "-5s-db$", "", RegexOptions.IgnoreCase).Trim();
+                        if (!string.IsNullOrEmpty(parsedSlug))
+                        {
+                            defaultSlug = parsedSlug;
+                            slugLockedFromConfig = true;
+                        }
+                    }
+                }
+            }
+            catch { }
+
             lblSlug = CreateFieldLabel();
             lblSlug.Margin = new Thickness(0, 8, 0, 4);
-            txtSlug = CreateInputBox("crystal");
+            txtSlug = CreateInputBox(defaultSlug);
+            txtSlug.TextChanged += (s, e) => {
+                if (!isAutoUpdatingSlug) slugLockedFromConfig = true;
+            };
             rightStack.Children.Add(lblSlug);
             rightStack.Children.Add(txtSlug);
 

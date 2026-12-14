@@ -1,11 +1,20 @@
 # Crystal 5S Audit — Hệ thống Đánh giá, Giám sát Andon & Cải tiến 5S Nhà Máy
 
 **Ngôn ngữ: [🇻🇳 Tiếng Việt](./README.md) · [🇬🇧 English](./README.en.md)**  
-**Phiên bản hiện tại: `v2.15.1`** · Xem lịch sử cập nhật chi tiết tại [CHANGELOG.md](./CHANGELOG.md) / [CHANGELOG.en.md](./CHANGELOG.en.md).  
+**Phiên bản hiện tại: `v2.15.2`** (`2026-12-14`) · Xem lịch sử cập nhật chi tiết tại [CHANGELOG.md](./CHANGELOG.md) / [CHANGELOG.en.md](./CHANGELOG.en.md).  
 **Tác giả: Simon** ([GitHub: @vodanh1814](https://github.com/vodanh1814))  
 **Kho lưu trữ chính thức:** [https://github.com/vodanh1814/Crystal-6S](https://github.com/vodanh1814/Crystal-6S)
 
 Ứng dụng web & bộ cài đặt độc lập toàn diện hỗ trợ kiểm tra, chấm điểm, theo dõi tiến độ khắc phục lỗi hình ảnh 2K và hiển thị bảng điện tử **Smart Factory Andon TV** cho hoạt động 5S (*Sort – Set in order – Shine – Standardize – Sustain*) tại nhà máy. Hệ thống hoạt động linh hoạt cả trên **Mạng nội bộ (Local LAN)** lẫn **Đám mây Cloudflare (Workers, D1 Database, R2 Object Storage)**.
+
+---
+
+## 1. Điểm nổi bật của phiên bản `v2.15.2`
+
+### 🔄 Di Chuyển Ảnh R2 Qua OAuth, Sửa Lỗi Cache Tài Khoản `code: 10000` & Giữ Nguyên Slug `cetvn`
+- **Di Chuyển Toàn Bộ Ảnh R2 Không Cần Access Key / Secret Key (`scripts/migrate_r2_photos.mjs`, `Di_Chuyen_Anh_R2_Cloudflare.bat`, `npm run migrate:r2`)**: Tải xuống và tải lên lại toàn bộ ảnh R2 qua phiên đăng nhập OAuth trình duyệt, hỗ trợ `--step=all|export|import`, `--backup-sql`, `--dry-run`, đồng bộ tiếp tục qua `.r2_migration_cache/manifest.json` và được kiểm thử thông qua các hàm thuần túy trong `scripts/lib/setupHelpers.mjs` / `worker/lib/setup_helpers.test.ts`.
+- **Khắc Phục Lỗi Cache Tài Khoản Cloudflare `code: 10000` & Hướng Dẫn Bật R2 `code: 10042` (`scripts/auto_setup.mjs`)**: Tự động xóa `node_modules/.cache/wrangler/wrangler-account.json` trước/sau khi đăng nhập, ghim `CLOUDFLARE_ACCOUNT_ID` từ `wrangler whoami` (kèm fallback API `workers/subdomain`) và bổ sung `ensureR2BucketWithPrompt` hướng dẫn bật R2 trên Dashboard khi gặp lỗi `code: 10042`.
+- **Giữ Nguyên Slug `cetvn` Từ `wrangler.jsonc` (`scripts/build_exe.mjs`)**: Tự động nhận diện `database_name` qua `slugLockedFromConfig` để bảo toàn slug `cetvn` khi đóng gói `Crystal_5S_Setup.exe`, đồng thời loại trừ `.r2_migration_cache` khỏi `payload.zip`, `.gitignore` và `Đóng_Gói_Bộ_Cài_Đi_Triển_Khai.bat`.
 
 ---
 

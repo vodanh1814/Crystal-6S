@@ -7,6 +7,7 @@ cookies*.txt
 .exe_build
 .tmp*
 .backups
+.r2_migration_cache
 migration_temp_backup.sql
 crystal5s_backup_*.sql
 CLOUDFLARE_LIVE_URL.txt

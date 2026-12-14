@@ -7,6 +7,24 @@ Mọi thay đổi quan trọng của hệ thống **Crystal 5S Audit** đều đ
 
 ---
 
+## [2.15.2] - 2026-12-14
+
+### Added
+- **Công cụ di chuyển toàn bộ ảnh R2 qua trình duyệt OAuth (không cần Access Key ID / Secret Key)**:
+  - Thêm `scripts/migrate_r2_photos.mjs`, `Di_Chuyen_Anh_R2_Cloudflare.bat` và script `npm run migrate:r2` hỗ trợ `--step=all|export|import`, `--backup-sql`, `--source-bucket`, `--source-db`, `--dest-bucket`, `--cache-dir`, `--concurrency`, `--dry-run`, đồng bộ tiếp tục qua `.r2_migration_cache/manifest.json`.
+- **Mở rộng helper & unit test (`scripts/lib/setupHelpers.mjs`, `worker/lib/setup_helpers.test.ts`)**:
+  - Bổ sung các hàm thuần túy `clearWranglerAccountCache`, `extractPhotoKeysFromBackupSql`, `guessPhotoContentType`, `isR2NotEnabledError` cùng các unit test tương ứng trong `worker/lib/setup_helpers.test.ts`.
+
+### Fixed
+- **Khắc phục lỗi `Authentication error [code: 10000]` khi chuyển tài khoản Cloudflare (`scripts/auto_setup.mjs`)**:
+  - Xóa `node_modules/.cache/wrangler/wrangler-account.json` trước/sau đăng nhập và ghim `CLOUDFLARE_ACCOUNT_ID` từ `wrangler whoami` (bao gồm fallback cho API `workers/subdomain`).
+- **Xử lý lỗi R2 chưa bật (`code: 10042`)**:
+  - Thêm `ensureR2BucketWithPrompt` hướng dẫn bật R2 trên Cloudflare Dashboard và thử lại.
+- **Bảo toàn slug `cetvn` và loại trừ cache di chuyển ảnh**:
+  - Tự động nhận diện `database_name` từ `wrangler.jsonc` trong `scripts/build_exe.mjs` (`slugLockedFromConfig`) để giữ nguyên slug `cetvn` và loại trừ `.r2_migration_cache` khỏi `payload.zip`, `.gitignore`, `Đóng_Gói_Bộ_Cài_Đi_Triển_Khai.bat`.
+
+---
+
 ## [2.15.1] - 2026-12-14
 
 ### Added

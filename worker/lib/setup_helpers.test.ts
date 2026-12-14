@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   RESTORE_DELETE_ORDER,
@@ -9,6 +10,10 @@ import {
   extractD1Uuid,
   maskSecret,
   sanitizeBackupSqlForD1,
+  clearWranglerAccountCache,
+  extractPhotoKeysFromBackupSql,
+  guessPhotoContentType,
+  isR2NotEnabledError,
 } from '../../scripts/lib/setupHelpers.mjs';
 
 function readProjectFile(relPath: string): string {
@@ -177,4 +182,65 @@ test('auto_setup.mjs and build_exe.mjs support --relogin, --backup-sql, API Toke
   assert.match(buildExe, /CLOUDFLARE_API_TOKEN/);
   assert.match(buildExe, /--relogin/);
   assert.match(buildExe, /--backup-sql=/);
+  assert.match(buildExe, /slugLockedFromConfig/);
+});
+
+test('clearWranglerAccountCache removes stale wrangler-account.json and handles missing files', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'crystal5s-cache-test-'));
+  try {
+    const cacheDir = path.join(tmpDir, 'node_modules', '.cache', 'wrangler');
+    const cacheFile = path.join(cacheDir, 'wrangler-account.json');
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.writeFileSync(cacheFile, '{"account":{"id":"old"}}', 'utf-8');
+
+    assert.equal(clearWranglerAccountCache(tmpDir), true);
+    assert.equal(fs.existsSync(cacheFile), false);
+    assert.equal(clearWranglerAccountCache(tmpDir), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('extractPhotoKeysFromBackupSql parses named, positional, quoted, and deduplicated r2_key rows', () => {
+  const sampleSql = `
+    INSERT OR REPLACE INTO areas (id, code, name) VALUES (1, 'KNI', 'Knitting, Line 1');
+    INSERT OR REPLACE INTO photos (id, finding_id, kind, r2_key, uploaded_by, created_at) VALUES (1, 10, 'before', 'findings/10/before_1.jpg', 1, '2026-11-01');
+    INSERT INTO "photos" VALUES (2, 10, 'after', 'findings/10/after''s_2.png', 2, '2026-11-02');
+    INSERT OR IGNORE INTO photos (r2_key, kind, finding_id) VALUES ('findings/10/before_1.jpg', 'before', 10);
+    INSERT INTO photos (id, finding_id, kind, r2_key, uploaded_by, created_at) VALUES (3, 11, 'before', 'findings/11/a,b.webp', 1, '2026-11-03');
+  `;
+
+  const keys = extractPhotoKeysFromBackupSql(sampleSql);
+  assert.deepEqual(keys, [
+    'findings/10/before_1.jpg',
+    "findings/10/after's_2.png",
+    'findings/11/a,b.webp',
+  ]);
+});
+
+test('guessPhotoContentType and isR2NotEnabledError detect types and error 10042', () => {
+  assert.equal(guessPhotoContentType('findings/1/img.jpg'), 'image/jpeg');
+  assert.equal(guessPhotoContentType('findings/1/img.png'), 'image/png');
+  assert.equal(guessPhotoContentType('findings/1/img.webp'), 'image/webp');
+  assert.equal(guessPhotoContentType('findings/1/img.gif'), 'image/gif');
+  assert.equal(guessPhotoContentType('findings/1/img.svg'), 'image/svg+xml');
+
+  assert.equal(isR2NotEnabledError('Please enable R2 through the Cloudflare Dashboard. [code: 10042]'), true);
+  assert.equal(isR2NotEnabledError('Bucket already exists'), false);
+});
+
+test('auto_setup.mjs and migrate_r2_photos.mjs clear Wrangler cache, enforce CLOUDFLARE_ACCOUNT_ID, and handle remote R2', () => {
+  const autoSetup = readProjectFile('scripts/auto_setup.mjs');
+  const migrateR2 = readProjectFile('scripts/migrate_r2_photos.mjs');
+
+  assert.match(autoSetup, /clearWranglerAccountCache/);
+  assert.match(autoSetup, /CLOUDFLARE_ACCOUNT_ID/);
+  assert.match(autoSetup, /isR2NotEnabledError/);
+
+  assert.match(migrateR2, /clearWranglerAccountCache/);
+  assert.match(migrateR2, /extractPhotoKeysFromBackupSql/);
+  assert.match(migrateR2, /'r2',\s*'object',\s*'get'/);
+  assert.match(migrateR2, /'r2',\s*'object',\s*'put'/);
+  assert.match(migrateR2, /'--remote'/);
+  assert.match(migrateR2, /isR2NotEnabledError/);
 });
