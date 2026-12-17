@@ -14,6 +14,8 @@ import {
   extractPhotoKeysFromBackupSql,
   guessPhotoContentType,
   isR2NotEnabledError,
+  resolveWranglerInvocation,
+  extractJsonArrayFromCliOutput,
 } from '../../scripts/lib/setupHelpers.mjs';
 
 function readProjectFile(relPath: string): string {
@@ -232,6 +234,7 @@ test('guessPhotoContentType and isR2NotEnabledError detect types and error 10042
 test('auto_setup.mjs and migrate_r2_photos.mjs clear Wrangler cache, enforce CLOUDFLARE_ACCOUNT_ID, and handle remote R2', () => {
   const autoSetup = readProjectFile('scripts/auto_setup.mjs');
   const migrateR2 = readProjectFile('scripts/migrate_r2_photos.mjs');
+  const batFile = readProjectFile('Di_Chuyen_Anh_R2_Cloudflare.bat');
 
   assert.match(autoSetup, /clearWranglerAccountCache/);
   assert.match(autoSetup, /CLOUDFLARE_ACCOUNT_ID/);
@@ -239,8 +242,84 @@ test('auto_setup.mjs and migrate_r2_photos.mjs clear Wrangler cache, enforce CLO
 
   assert.match(migrateR2, /clearWranglerAccountCache/);
   assert.match(migrateR2, /extractPhotoKeysFromBackupSql/);
+  assert.match(migrateR2, /resolveWranglerInvocation/);
+  assert.match(migrateR2, /extractJsonArrayFromCliOutput/);
+  assert.match(migrateR2, /'--command'/);
+  assert.match(migrateR2, /'--file'/);
   assert.match(migrateR2, /'r2',\s*'object',\s*'get'/);
   assert.match(migrateR2, /'r2',\s*'object',\s*'put'/);
   assert.match(migrateR2, /'--remote'/);
   assert.match(migrateR2, /isR2NotEnabledError/);
+  assert.doesNotMatch(migrateR2, /shell:\s*true/);
+
+  assert.match(batFile, /\r\n/);
+  assert.equal(/[^\r]\n/.test(batFile), false);
+  assert.match(batFile, /\bpause\b/i);
+});
+
+test('resolveWranglerInvocation prefers local wrangler, then npx-cli, then quoted shell fallback on Windows', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'crystal5s-wrangler-inv-'));
+  try {
+    const rootWithLocal = path.join(tmpDir, 'with-local');
+    const localWranglerPath = path.join(rootWithLocal, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+    fs.mkdirSync(path.dirname(localWranglerPath), { recursive: true });
+    fs.writeFileSync(localWranglerPath, '// mock', 'utf-8');
+
+    const rootNoLocal = path.join(tmpDir, 'no-local');
+    fs.mkdirSync(rootNoLocal, { recursive: true });
+
+    const nodeBinDir = path.join(tmpDir, 'node-bin');
+    const fakeNodeExe = path.join(nodeBinDir, 'node.exe');
+    const fakeNpxCli = path.join(nodeBinDir, 'node_modules', 'npm', 'bin', 'npx-cli.js');
+    fs.mkdirSync(path.dirname(fakeNpxCli), { recursive: true });
+    fs.writeFileSync(fakeNodeExe, '', 'utf-8');
+    fs.writeFileSync(fakeNpxCli, '// mock npx-cli', 'utf-8');
+
+    const sqlArgs = ['d1', 'execute', 'cetvn-5s-db', '--command', 'SELECT r2_key FROM photos ORDER BY id ASC'];
+
+    const localInv = resolveWranglerInvocation(rootWithLocal, sqlArgs, fakeNodeExe, 'win32');
+    assert.equal(localInv.mode, 'local-wrangler');
+    assert.equal(localInv.shell, false);
+    assert.equal(localInv.command, fakeNodeExe);
+    assert.deepEqual(localInv.args, [localWranglerPath, ...sqlArgs]);
+
+    const npxInv = resolveWranglerInvocation(rootNoLocal, sqlArgs, fakeNodeExe, 'win32');
+    assert.equal(npxInv.mode, 'npx-cli');
+    assert.equal(npxInv.shell, false);
+    assert.equal(npxInv.command, fakeNodeExe);
+    assert.deepEqual(npxInv.args, [fakeNpxCli, '--yes', 'wrangler', ...sqlArgs]);
+
+    const missingExecPath = path.join(tmpDir, 'isolated-node', 'node.exe');
+    const fallbackInv = resolveWranglerInvocation(rootNoLocal, sqlArgs, missingExecPath, 'win32');
+    assert.equal(fallbackInv.mode, 'shell-fallback');
+    assert.equal(fallbackInv.shell, true);
+    assert.equal(fallbackInv.command, 'npx');
+    assert.equal(fallbackInv.args.at(-1), '"SELECT r2_key FROM photos ORDER BY id ASC"');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('extractJsonArrayFromCliOutput parses JSON arrays even with leading warning banners', () => {
+  const clean = extractJsonArrayFromCliOutput('[{"results":[{"r2_key":"a.jpg"}]}]');
+  assert.deepEqual(clean, [{ results: [{ r2_key: 'a.jpg' }] }]);
+
+  const withBanner = extractJsonArrayFromCliOutput(`
+▲ [WARNING] \`cf\` 1.0 is now Cloudflare's recommended default CLI.
+
+  Use it alongside Wrangler for account and platform resource tasks.
+
+[
+  {
+    "results": [
+      { "r2_key": "f/1/before/x.jpg" }
+    ],
+    "success": true
+  }
+]
+`);
+  assert.deepEqual(withBanner, [{ results: [{ r2_key: 'f/1/before/x.jpg' }], success: true }]);
+
+  assert.equal(extractJsonArrayFromCliOutput('X [ERROR] Unknown arguments: r2_key'), null);
+  assert.equal(extractJsonArrayFromCliOutput(''), null);
 });

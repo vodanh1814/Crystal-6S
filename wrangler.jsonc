@@ -18,7 +18,7 @@
     {
       "binding": "DB",
       "database_name": "cetvn-5s-db",
-      "database_id": "25dfadb1-c781-44b0-aeb8-e8f769fb584d",
+      "database_id": "51d6e389-7868-4e19-a120-8c4ae542a4b6",
       "migrations_dir": "migrations"
     }
   ],

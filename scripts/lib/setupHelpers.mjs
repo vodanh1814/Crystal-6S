@@ -410,3 +410,88 @@ export function isR2NotEnabledError(output) {
   const text = String(output || '');
   return text.includes('10042') || /please enable r2/i.test(text);
 }
+
+function quoteCmdArg(arg) {
+  const s = String(arg);
+  if (s === '' || /[\s"&|<>^%]/.test(s)) {
+    return `"${s.replace(/"/g, '\\"')}"`;
+  }
+  return s;
+}
+
+/**
+ * Resolves the safest Wrangler CLI invocation for a working directory, preferring
+ * direct Node execution (`shell: false`) to prevent Windows cmd.exe argument splitting.
+ */
+export function resolveWranglerInvocation(
+  rootDir,
+  args = [],
+  execPath = process.execPath,
+  platform = process.platform
+) {
+  const argList = Array.isArray(args) ? args.map((a) => String(a)) : [];
+  const localWrangler = path.join(rootDir, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+  if (fs.existsSync(localWrangler)) {
+    return {
+      command: execPath,
+      args: [localWrangler, ...argList],
+      shell: false,
+      mode: 'local-wrangler',
+    };
+  }
+
+  const npxCli = path.join(path.dirname(execPath), 'node_modules', 'npm', 'bin', 'npx-cli.js');
+  if (fs.existsSync(npxCli)) {
+    return {
+      command: execPath,
+      args: [npxCli, '--yes', 'wrangler', ...argList],
+      shell: false,
+      mode: 'npx-cli',
+    };
+  }
+
+  if (platform === 'win32') {
+    return {
+      command: 'npx',
+      args: ['--yes', 'wrangler', ...argList].map(quoteCmdArg),
+      shell: true,
+      mode: 'shell-fallback',
+    };
+  }
+
+  return {
+    command: 'npx',
+    args: ['--yes', 'wrangler', ...argList],
+    shell: false,
+    mode: 'npx-fallback',
+  };
+}
+
+/**
+ * Extracts and parses the top-level JSON array from Wrangler CLI stdout even if
+ * warning banners precede or follow the JSON payload.
+ */
+export function extractJsonArrayFromCliOutput(rawOutput) {
+  const trimmed = String(rawOutput || '').trim();
+  if (!trimmed) return null;
+
+  try {
+    const direct = JSON.parse(trimmed);
+    if (Array.isArray(direct)) return direct;
+  } catch {}
+
+  let start = trimmed.indexOf('[');
+  while (start !== -1) {
+    let end = trimmed.lastIndexOf(']');
+    while (end > start) {
+      try {
+        const sliced = JSON.parse(trimmed.slice(start, end + 1));
+        if (Array.isArray(sliced)) return sliced;
+      } catch {}
+      end = trimmed.lastIndexOf(']', end - 1);
+    }
+    start = trimmed.indexOf('[', start + 1);
+  }
+
+  return null;
+}

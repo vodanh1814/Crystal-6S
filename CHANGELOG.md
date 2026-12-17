@@ -7,6 +7,23 @@ Mọi thay đổi quan trọng của hệ thống **Crystal 5S Audit** đều đ
 
 ---
 
+## [2.15.3] - 2026-12-17
+
+### Changed
+- **Chuyển đổi quy trình dự án sang Orchestrator mặc định của Antigravity (`GEMINI.md`, `worker/lib/ui_layout_integrity.test.ts`)**:
+  - Gỡ bỏ 3 file custom subagent wrapper cũ (`.agents/agents/neon.md`, `.agents/agents/argon.md`, `.agents/agents/hydrogen.md`) để vận hành trực tiếp trên cơ chế Planner ↔ Executor gốc của Antigravity.
+  - Chuẩn hóa lại `GEMINI.md` theo 4 giai đoạn (Planning tự động bàn giao, Execution, Review & Kiểm thử 0 lỗi, Cổng duyệt xuất bản Git/Cloudflare) và cập nhật unit test xác minh trong `worker/lib/ui_layout_integrity.test.ts`.
+- **Cập nhật cấu hình Cloudflare D1 (`wrangler.jsonc`)**:
+  - Đồng bộ `database_id` (`51d6e389-7868-4e19-a120-8c4ae542a4b6`) tương ứng với cơ sở dữ liệu `cetvn-5s-db` sau khi chuyển tài khoản Cloudflare.
+
+### Fixed
+- **Khắc phục lỗi tách đối số `cmd.exe` & phân tích JSON khi di chuyển ảnh R2 trên Windows (`scripts/migrate_r2_photos.mjs`, `scripts/lib/setupHelpers.mjs`, `Di_Chuyen_Anh_R2_Cloudflare.bat`, `worker/lib/setup_helpers.test.ts`)**:
+  - Bổ sung `resolveWranglerInvocation` ưu tiên thực thi trực tiếp `node_modules/wrangler/bin/wrangler.js` hoặc `npx-cli.js` với `shell: false` (tránh lỗi Windows `cmd.exe` tách câu lệnh SQL `--command`), tách rõ các tham số `--command`, `--file`, `--content-type` và tạm dừng `readline` an toàn trước phiên Wrangler tương tác.
+  - Bổ sung `extractJsonArrayFromCliOutput` phân tích chính xác mảng JSON từ stdout của Wrangler ngay cả khi có warning banner kèm theo.
+  - Nâng cấp `Di_Chuyen_Anh_R2_Cloudflare.bat` (chuyển tiếp `%*`, hiển thị mã lỗi khi thất bại, bảo toàn CRLF + `pause`) và bổ sung bộ unit test tương ứng trong `worker/lib/setup_helpers.test.ts`.
+
+---
+
 ## [2.15.2] - 2026-12-14
 
 ### Added

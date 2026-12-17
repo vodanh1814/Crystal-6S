@@ -2,7 +2,7 @@
 // Copies 100% of Before/After photos (preserving exact r2_key) from an old Cloudflare account's
 // R2 bucket to a new Cloudflare account's R2 bucket via Wrangler OAuth (`wrangler login`).
 
-import { execSync, spawn } from 'node:child_process';
+import { execSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -13,17 +13,28 @@ import {
   extractPhotoKeysFromBackupSql,
   guessPhotoContentType,
   isR2NotEnabledError,
+  resolveWranglerInvocation,
+  extractJsonArrayFromCliOutput,
 } from './lib/setupHelpers.mjs';
 
 const ROOT = process.cwd();
 const WRANGLER_PATH = path.join(ROOT, 'wrangler.jsonc');
 
-const rl = readline.createInterface({
-  input: process.stdin,
-  output: process.stdout,
-});
-
-const ask = (q) => new Promise((resolve) => rl.question(q, (ans) => resolve(ans.trim())));
+function ask(q) {
+  return new Promise((resolve) => {
+    const rl = readline.createInterface({
+      input: process.stdin,
+      output: process.stdout,
+    });
+    rl.question(q, (ans) => {
+      rl.close();
+      try {
+        process.stdin.pause();
+      } catch {}
+      resolve(ans.trim());
+    });
+  });
+}
 
 function getCliArg(name) {
   const prefix = `--${name}=`;
@@ -54,11 +65,12 @@ function readDefaultsFromWrangler() {
 
 function execWrangler(args, env = process.env) {
   return new Promise((resolve) => {
-    const child = spawn('npx', ['wrangler', ...args], {
+    const inv = resolveWranglerInvocation(ROOT, args);
+    const child = spawn(inv.command, inv.args, {
       cwd: ROOT,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
-      shell: true,
+      shell: inv.shell,
     });
     let stdout = '';
     let stderr = '';
@@ -78,11 +90,22 @@ function execWrangler(args, env = process.env) {
 }
 
 function runInteractiveWrangler(args, env = process.env) {
-  execSync(`npx wrangler ${args.join(' ')}`, {
+  try {
+    process.stdin.pause();
+  } catch {}
+  const inv = resolveWranglerInvocation(ROOT, args);
+  const res = spawnSync(inv.command, inv.args, {
     cwd: ROOT,
     env,
     stdio: 'inherit',
+    shell: inv.shell,
   });
+  if (res.error) {
+    throw new Error(`Không chạy được Wrangler (${args.join(' ')}): ${res.error.message}`);
+  }
+  if (typeof res.status === 'number' && res.status !== 0) {
+    throw new Error(`Lệnh "wrangler ${args.join(' ')}" kết thúc với mã lỗi ${res.status}.`);
+  }
 }
 
 async function runPool(items, concurrency, workerFn) {
@@ -202,25 +225,37 @@ async function queryPhotoKeysFromRemoteD1(sourceDb, sourceEnv) {
   // Check if source account has sourceDb and verify its UUID
   const listRes = await execWrangler(['d1', 'list', '--json'], sourceEnv);
   if (listRes.code === 0) {
-    try {
-      const dbs = JSON.parse(listRes.stdout);
-      const found = Array.isArray(dbs) ? dbs.find((d) => d.name === sourceDb) : null;
-      if (!found) {
-        console.warn(`⚠ Không thấy D1 "${sourceDb}" trên tài khoản nguồn.`);
-      }
-    } catch {}
+    const dbs = extractJsonArrayFromCliOutput(listRes.stdout);
+    const found = Array.isArray(dbs) ? dbs.find((d) => d.name === sourceDb) : null;
+    if (Array.isArray(dbs) && !found) {
+      console.warn(`⚠ Không thấy D1 "${sourceDb}" trên tài khoản nguồn.`);
+    }
   }
 
   const queryRes = await execWrangler(
-    ['d1', 'execute', sourceDb, '--remote', '--yes', '--json', '--command=SELECT r2_key FROM photos ORDER BY id ASC'],
+    [
+      'd1',
+      'execute',
+      sourceDb,
+      '--remote',
+      '--yes',
+      '--json',
+      '--command',
+      'SELECT r2_key FROM photos ORDER BY id ASC',
+    ],
     sourceEnv
   );
   if (queryRes.code !== 0) {
     throw new Error(`Không đọc được danh sách ảnh từ D1 "${sourceDb}": ${queryRes.output}`);
   }
 
-  const parsed = JSON.parse(queryRes.stdout);
-  const rows = Array.isArray(parsed) && parsed[0]?.results ? parsed[0].results : [];
+  const parsed = extractJsonArrayFromCliOutput(queryRes.stdout);
+  if (!parsed) {
+    throw new Error(
+      `Không phân tích được JSON kết quả D1 "${sourceDb}": ${queryRes.output.slice(0, 400)}`
+    );
+  }
+  const rows = parsed[0]?.results ? parsed[0].results : [];
   const keys = [];
   const seen = new Set();
   for (const r of rows) {
@@ -332,22 +367,20 @@ async function main() {
       console.log(`ℹ Tiếp tục sử dụng danh sách ${keys.length} ảnh đã lưu từ phiên trước.`);
     }
 
-    manifest.sourceBucket = sourceBucket;
-    manifest.keys = keys;
-    saveManifest(manifestPath, manifest);
-
     if (keys.length === 0) {
       console.log('\nℹ Không có ảnh nào cần di chuyển (0 bản ghi trong bảng photos).');
-      rl.close();
       return;
     }
 
     if (dryRun) {
       console.log(`\n[DRY-RUN] Sẽ tải từ "${sourceBucket}" -> đẩy lên "${destBucket}": ${keys.length} ảnh.`);
       console.log('Mẫu tối đa 10 key đầu tiên:', keys.slice(0, 10));
-      rl.close();
       return;
     }
+
+    manifest.sourceBucket = sourceBucket;
+    manifest.keys = keys;
+    saveManifest(manifestPath, manifest);
 
     let completed = 0;
     const total = keys.length;
@@ -367,7 +400,7 @@ async function main() {
       let lastErr = '';
       for (let attempt = 0; attempt <= 2; attempt++) {
         const res = await execWrangler(
-          ['r2', 'object', 'get', `${sourceBucket}/${r2Key}`, `--file=${localFile}`, '--remote'],
+          ['r2', 'object', 'get', `${sourceBucket}/${r2Key}`, '--file', localFile, '--remote'],
           sourceEnv
         );
         if (res.code === 0 && fs.existsSync(localFile) && fs.statSync(localFile).size > 0) {
@@ -391,7 +424,6 @@ async function main() {
 
     console.log(`\n✔ Hoàn tất tải về máy: ${downloadedCount}/${total} ảnh.`);
     if (stepMode === 'export') {
-      rl.close();
       return;
     }
   }
@@ -445,8 +477,10 @@ async function main() {
             'object',
             'put',
             `${destBucket}/${r2Key}`,
-            `--file=${localFile}`,
-            `--content-type=${ct}`,
+            '--file',
+            localFile,
+            '--content-type',
+            ct,
             '--remote',
           ],
           destEnv
@@ -485,12 +519,9 @@ async function main() {
       console.log('⚠ Một số ảnh bị lỗi; bạn có thể chạy lại lệnh này — hệ thống sẽ tự bỏ qua các ảnh đã xong.');
     }
   }
-
-  rl.close();
 }
 
 main().catch((err) => {
   console.error(`\n❌ Lỗi di chuyển ảnh R2: ${err.message}`);
-  rl.close();
   process.exit(1);
 });
