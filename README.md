@@ -1,11 +1,18 @@
 # Crystal 5S Audit — Hệ thống Đánh giá, Giám sát Andon & Cải tiến 5S Nhà Máy
 
 **Ngôn ngữ: [🇻🇳 Tiếng Việt](./README.md) · [🇬🇧 English](./README.en.md)**  
-**Phiên bản hiện tại: `v2.16.0`** (`2026-12-17`) · Xem lịch sử cập nhật chi tiết tại [CHANGELOG.md](./CHANGELOG.md) / [CHANGELOG.en.md](./CHANGELOG.en.md).  
+**Phiên bản hiện tại: `v2.16.1`** (`2026-12-17`) · Xem lịch sử cập nhật chi tiết tại [CHANGELOG.md](./CHANGELOG.md) / [CHANGELOG.en.md](./CHANGELOG.en.md).  
 **Tác giả: Simon** ([GitHub: @vodanh1814](https://github.com/vodanh1814))  
 **Kho lưu trữ chính thức:** [https://github.com/vodanh1814/Crystal-6S](https://github.com/vodanh1814/Crystal-6S)
 
 Ứng dụng web & bộ cài đặt độc lập toàn diện hỗ trợ kiểm tra, chấm điểm, theo dõi tiến độ khắc phục lỗi hình ảnh 2K và hiển thị bảng điện tử **Smart Factory Andon TV** cho hoạt động 5S (*Sort – Set in order – Shine – Standardize – Sustain*) tại nhà máy. Hệ thống hoạt động linh hoạt cả trên **Mạng nội bộ (Local LAN)** lẫn **Đám mây Cloudflare (Workers, D1 Database, R2 Object Storage)**.
+
+---
+
+## 1. Điểm nổi bật của phiên bản `v2.16.1`
+
+### 📊 Khắc Phục Hiển Thị Tuần Hoàn Thành Mới Nhất & Đồng Bộ KPI Dashboard
+- **Hiển Thị Đúng Tuần Hoàn Thành Mới Nhất (`worker/lib/dashboardMetrics.ts`, `worker/routes/reports.ts`)**: Sửa lỗi logic fallback làm rớt tuần cuối tháng trước (`W49 = 97.13%` bị rớt về `W48 = 91.8%`), sửa lỗi tính `weekly_delta = 0.0` khi tuần hiện tại đã nộp, đồng bộ KPI #3 (**Khu vực đạt chuẩn**) khớp 100% với 15 thẻ khu vực, chặn rò rỉ bản nháp `draft`, hỗ trợ lùi tháng xuyên năm và khóa chặt bằng 6 unit test tại `worker/lib/dashboardMetrics.test.ts`.
 
 ---
 

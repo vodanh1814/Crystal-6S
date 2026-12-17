@@ -6,6 +6,12 @@ import { getISOWeek, getVietnamToday, addDays, daysRemaining } from '../lib/week
 import { calculateMonthlyScore, isScorePassing, cleanHistoricalScore, getScoreStatus } from '../lib/scoring';
 import { normalizeDashboardLayout } from '../lib/theme';
 import { extractVietnamDate } from '../lib/photoDate';
+import {
+  findFallbackMonth,
+  isUnsubmittedCurrentWeek,
+  computeDashboardWeeklyKpi,
+  summarizeAreaComplianceTiers,
+} from '../lib/dashboardMetrics';
 
 export const reportsRouter = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -546,6 +552,13 @@ reportsRouter.get('/dashboard', optionalAuthMiddleware, async (c) => {
     currentWeekAuditMap.set(a.area_id, a);
   }
 
+  const currentWeekAuditRow = await c.env.DB
+    .prepare('SELECT id, status, score, total_penalty FROM audits WHERE iso_year = ? AND iso_week = ?')
+    .bind(currentWeekInfo.isoYear, currentWeekInfo.isoWeek)
+    .first<{ id: number; status: string; score: number | null; total_penalty: number | null }>();
+
+  const isCurrentWeekSubmitted = currentWeekAuditRow?.status === 'submitted';
+
   // 4. Query all historical monthly scores for effective year, current year, and previous year
   const historicalRes = await c.env.DB
     .prepare('SELECT year, month, area_id, score FROM historical_monthly_scores WHERE year = ? OR year = ? OR year = ?')
@@ -618,22 +631,16 @@ reportsRouter.get('/dashboard', optionalAuthMiddleware, async (c) => {
       displayMonth = currentMonth;
       isFallbackMonth = false;
     } else {
-      // Search backward from current month down to 1 for latest month with data
-      const currentMonthNum = parseInt(currentMonth.slice(5, 7), 10);
-      let foundMonthStr: string | null = null;
-      for (let m = currentMonthNum - 1; m >= 1; m--) {
-        const mStr = String(m).padStart(2, '0');
-        const ym = `${currentYear}-${mStr}`;
-        if (
+      // Search backward across available months (including prior year on Jan rollover)
+      const fallbackYm = findFallbackMonth(
+        currentMonth,
+        availableMonths,
+        (ym) =>
           (auditedByYearMonth.get(ym)?.size || 0) > 0 ||
-          (historicalByYearMonth.get(`${currentYear}_${mStr}`)?.size || 0) > 0
-        ) {
-          foundMonthStr = mStr;
-          break;
-        }
-      }
-      if (foundMonthStr) {
-        displayMonth = `${currentYear}-${foundMonthStr}`;
+          (historicalByYearMonth.get(`${ym.slice(0, 4)}_${ym.slice(5, 7)}`)?.size || 0) > 0
+      );
+      if (fallbackYm) {
+        displayMonth = fallbackYm;
         isFallbackMonth = true;
       }
     }
@@ -823,6 +830,8 @@ reportsRouter.get('/dashboard', optionalAuthMiddleware, async (c) => {
     if (scores.length > 0) {
       return {
         week: tw.label,
+        iso_year: tw.isoYear,
+        iso_week: tw.isoWeek,
         avg_score: calculateMonthlyScore(scores),
         source: 'audited' as const,
         month: tw.monthStr,
@@ -834,6 +843,8 @@ reportsRouter.get('/dashboard', optionalAuthMiddleware, async (c) => {
     if (histAvg !== undefined) {
       return {
         week: tw.label,
+        iso_year: tw.isoYear,
+        iso_week: tw.isoWeek,
         avg_score: histAvg,
         source: 'historical' as const,
         month: tw.monthStr,
@@ -843,6 +854,8 @@ reportsRouter.get('/dashboard', optionalAuthMiddleware, async (c) => {
 
     return {
       week: tw.label,
+      iso_year: tw.isoYear,
+      iso_week: tw.isoWeek,
       avg_score: null,
       source: null,
       month: tw.monthStr,
@@ -851,8 +864,12 @@ reportsRouter.get('/dashboard', optionalAuthMiddleware, async (c) => {
   });
 
   // Area status for current week and matrix wall with MoM delta & trend
+  const showCurrentWeekScore = !isCustomRequested || displayMonth === currentMonth;
   const currentWeekStatus = areas.map((area) => {
     const audit = currentWeekAuditMap.get(area.id);
+    const isAreaAuditSubmitted = Boolean(
+      showCurrentWeekScore && audit && audit.status === 'submitted' && audit.score !== null
+    );
     const mInfo = areaMonthScoresMap.get(area.id) || { score: null, source: null, audit_count: 0 };
     const prevScore = areaPrevMonthScoresMap.get(area.id) ?? null;
     const currentScore = mInfo.score;
@@ -911,7 +928,11 @@ reportsRouter.get('/dashboard', optionalAuthMiddleware, async (c) => {
     });
     const sparkline6 = areaTrend12.slice(-6);
 
-    const completedWeeks = areaTrend12.filter((p) => p.score !== null);
+    const completedWeeks = areaTrend12.filter(
+      (p) =>
+        p.score !== null &&
+        !isUnsubmittedCurrentWeek(p.iso_year, p.iso_week, currentWeekInfo, isCurrentWeekSubmitted)
+    );
     const lastScore = completedWeeks.length > 0 ? completedWeeks[completedWeeks.length - 1].score : null;
     const lastCompletedWeek = completedWeeks.length > 0 ? completedWeeks[completedWeeks.length - 1] : null;
     const prevScoreWeek = completedWeeks.length > 1 ? completedWeeks[completedWeeks.length - 2].score : null;
@@ -925,9 +946,9 @@ reportsRouter.get('/dashboard', optionalAuthMiddleware, async (c) => {
       area_name: area.name,
       audit_id: audit ? audit.id : null,
       status: audit ? audit.status : 'none', // 'submitted', 'draft', or 'none'
-      score: audit ? audit.score : null,
-      total_penalty: audit ? audit.total_penalty : null,
-      passed: audit && audit.score !== null ? isScorePassing(audit.score, target) : null,
+      score: isAreaAuditSubmitted ? audit.score : null,
+      total_penalty: isAreaAuditSubmitted ? audit.total_penalty : null,
+      passed: isAreaAuditSubmitted ? isScorePassing(audit.score, target) : null,
       month_avg: currentScore,
       month_source: mInfo.source,
       prev_month_avg: prevScore,
@@ -1121,13 +1142,6 @@ reportsRouter.get('/dashboard', optionalAuthMiddleware, async (c) => {
     .first<{ cnt: number }>();
 
   // 10. KPI Aggregates for TV Strip
-  const currentWeekAuditRow = await c.env.DB
-    .prepare('SELECT id, status, score, total_penalty FROM audits WHERE iso_year = ? AND iso_week = ?')
-    .bind(currentWeekInfo.isoYear, currentWeekInfo.isoWeek)
-    .first<{ id: number; status: string; score: number | null; total_penalty: number | null }>();
-
-  const isCurrentWeekSubmitted = currentWeekAuditRow?.status === 'submitted';
-
   const weeklySubmittedScores = isCurrentWeekSubmitted
     ? (currentWeekAreaScores.results || [])
         .filter((a: any) => a.score !== null)
@@ -1137,50 +1151,38 @@ reportsRouter.get('/dashboard', optionalAuthMiddleware, async (c) => {
     ? currentWeekAuditRow.score
     : calculateMonthlyScore(weeklySubmittedScores);
 
-  // Find the latest completed week score in trendData
-  const completedTrendPoints = trendData.filter((p, i) =>
-    p.avg_score !== null && (i < trendData.length - 1 || isCurrentWeekSubmitted)
+  const weeklyKpi = computeDashboardWeeklyKpi({
+    trendData,
+    currentWeek: currentWeekInfo,
+    isCurrentWeekSubmitted,
+    isCustomMonthRequested: isCustomRequested,
+    currentWeekSubmittedAvg: weeklyAvg,
+  });
+
+  const latestCompletedPoint = weeklyKpi.latestCompletedPoint;
+  const prevCompletedPoint = weeklyKpi.prevCompletedPoint;
+  const prevWeekAvg = weeklyKpi.prevWeekAvg;
+  const weeklyDelta = weeklyKpi.weeklyDelta;
+
+  // Target meeting counts: align with the exact effective scores rendered on the area matrix cards
+  const effectiveAreaScores = currentWeekStatus.map((a) =>
+    a.score !== null && a.score !== undefined
+      ? a.score
+      : a.latest_completed_week?.score !== null && a.latest_completed_week?.score !== undefined
+      ? a.latest_completed_week.score
+      : a.month_avg
   );
-  const latestCompletedPoint = completedTrendPoints.length > 0
-    ? completedTrendPoints[completedTrendPoints.length - 1]
-    : null;
-  const prevCompletedPoint = completedTrendPoints.length > 1
-    ? completedTrendPoints[completedTrendPoints.length - 2]
-    : null;
-
-  // Previous week / previous period average
-  const prevWeekAvg = latestCompletedPoint ? latestCompletedPoint.avg_score : null;
-  const weeklyDelta =
-    weeklyAvg !== null && prevWeekAvg !== null
-      ? Number((weeklyAvg - prevWeekAvg).toFixed(1))
-      : (latestCompletedPoint?.avg_score != null && prevCompletedPoint?.avg_score != null
-          ? Number((latestCompletedPoint.avg_score - prevCompletedPoint.avg_score).toFixed(1))
-          : null);
-
-  // Target meeting counts:
-  // If current week is submitted, use current week audits;
-  // If not submitted yet, fallback to displayMonth scores!
-  let passedAreasCount = 0;
-  let auditedAreasCount = 0;
-  let warningAreasCount = 0;
-  let failingAreasCount = 0;
-  let pendingAuditsCount = 0;
-
-  if (isCurrentWeekSubmitted) {
-    const validScores = (currentWeekAreaScores.results || []).filter((a: any) => a.score !== null);
-    auditedAreasCount = validScores.length;
-    passedAreasCount = validScores.filter((a: any) => a.score >= target).length;
-    warningAreasCount = validScores.filter((a: any) => a.score >= warningTarget && a.score < target).length;
-    failingAreasCount = validScores.filter((a: any) => a.score < warningTarget).length;
-    pendingAuditsCount = areas.length - auditedAreasCount;
-  } else {
-    // Fallback to displayMonth scores
-    auditedAreasCount = rankedValid.length;
-    passedAreasCount = rankedValid.filter((r) => r.month_avg !== null && r.month_avg >= target).length;
-    warningAreasCount = rankedValid.filter((r) => r.month_avg !== null && r.month_avg >= warningTarget && r.month_avg < target).length;
-    failingAreasCount = rankedValid.filter((r) => r.month_avg !== null && r.month_avg < warningTarget).length;
-    pendingAuditsCount = areas.length - auditedAreasCount;
-  }
+  const complianceTiers = summarizeAreaComplianceTiers(
+    effectiveAreaScores,
+    areas.length,
+    target,
+    warningTarget
+  );
+  const auditedAreasCount = complianceTiers.auditedAreasCount;
+  const passedAreasCount = complianceTiers.passedAreasCount;
+  const warningAreasCount = complianceTiers.warningAreasCount;
+  const failingAreasCount = complianceTiers.failingAreasCount;
+  const pendingAuditsCount = complianceTiers.pendingAuditsCount;
 
   // 11. Top Urgent Alarms for Right 4 Cols on Dashboard
   const urgentAlarmsRes = await c.env.DB

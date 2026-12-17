@@ -7,6 +7,17 @@ Mọi thay đổi quan trọng của hệ thống **Crystal 5S Audit** đều đ
 
 ---
 
+## [2.16.1] - 2026-12-17
+
+### Fixed
+- **Khắc phục lỗi Dashboard hiển thị nhầm tuần cũ (`W48`) thay vì tuần hoàn thành mới nhất (`W49`) (`worker/lib/dashboardMetrics.ts`, `worker/routes/reports.ts`, `worker/lib/dashboardMetrics.test.ts`)**:
+  - Tách các hàm thuần (`computeDashboardWeeklyKpi`, `isUnsubmittedCurrentWeek`, `findFallbackMonth`, `summarizeAreaComplianceTiers`) vào `worker/lib/dashboardMetrics.ts`.
+  - Sửa bộ lọc điểm tuần hoàn thành mới nhất để không loại nhầm tuần cuối của tháng fallback (hiển thị đúng `W49 = 97.13%`, `+5.3%` so với `W48 = 91.8%` khi tuần hiện tại `W50`/`W51` chưa nộp).
+  - Sửa lỗi `weekly_delta` tự trừ chính mình thành `0.0` khi tuần hiện tại đã nộp, đồng bộ bộ đếm KPI #3 (Khu vực đạt chuẩn `13/15`) khớp với điểm trên 15 thẻ khu vực, chặn rò rỉ điểm bản nháp (`draft`) và hỗ trợ lùi tháng xuyên năm (tháng 01 về năm trước).
+  - Bổ sung 6 unit test chuyên biệt tại `worker/lib/dashboardMetrics.test.ts` (80/80 tests passed).
+
+---
+
 ## [2.16.0] - 2026-12-17
 
 ### Added
