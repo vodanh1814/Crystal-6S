@@ -10,6 +10,10 @@ import {
   ZoomIn,
   AlertCircle,
   Circle,
+  Calendar,
+  Pencil,
+  Check,
+  X,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -17,11 +21,12 @@ import { useI18n } from '../i18n/context';
 import { StatusBadge } from '../components/StatusBadge';
 import { PhotoUpload } from '../components/PhotoUpload';
 import { Lightbox, type LightboxPhoto } from '../components/Lightbox';
+import { extractVietnamDate, getVietnamToday, resolveDisplayPhotoDate } from '../lib/date';
 import type { Finding, Photo } from '../api/types';
 
 export const FindingDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { user, canAudit, canManage } = useAuth();
+  const { user, isAdmin, canAudit, canManage } = useAuth();
   const { lang, t } = useI18n();
 
   const [loading, setLoading] = useState(true);
@@ -36,6 +41,11 @@ export const FindingDetail: React.FC = () => {
   // Verify Action Form (Auditor)
   const [rejectNote, setRejectNote] = useState('');
   const [showRejectBox, setShowRejectBox] = useState(false);
+
+  // Admin inline edit of improvement completion date (fixed_at)
+  const [editingFixDate, setEditingFixDate] = useState(false);
+  const [fixDateInput, setFixDateInput] = useState('');
+  const [savingFixDate, setSavingFixDate] = useState(false);
 
   // Unified 2K Lightbox
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -60,6 +70,7 @@ export const FindingDetail: React.FC = () => {
     fixNoteDirtyRef.current = false;
     setShowRejectBox(false);
     setRejectNote('');
+    setEditingFixDate(false);
     setActionError(null);
     setLightboxOpen(false);
     setLoading(true);
@@ -93,6 +104,7 @@ export const FindingDetail: React.FC = () => {
       item_code: finding.item_code,
       description: overrideDescription ?? finding.description,
       finding_id: finding.id,
+      photoDate: p.kind === 'after' ? resolveDisplayPhotoDate(p.photo_date, p.created_at) : undefined,
     }));
     const idx = mapped.findIndex((p) => p.id === targetId);
     setLightboxPhotos(mapped);
@@ -100,10 +112,13 @@ export const FindingDetail: React.FC = () => {
     setLightboxOpen(true);
   };
 
-  const handleUploadAfterPhoto = async (blob: Blob) => {
+  const handleUploadAfterPhoto = async (blob: Blob, photoDate?: string) => {
     const formData = new FormData();
     formData.append('file', blob, 'after.jpg');
     formData.append('kind', 'after');
+    if (isAdmin && photoDate) {
+      formData.append('photo_date', photoDate);
+    }
 
     await api.post(`/findings/${id}/photos`, formData);
     await fetchFinding();
@@ -111,7 +126,8 @@ export const FindingDetail: React.FC = () => {
 
   const handleUploadAfterPhotoBatch = async (
     blobs: Blob[],
-    onProgress?: (done: number, total: number) => void
+    onProgress?: (done: number, total: number) => void,
+    photoDate?: string
   ) => {
     let uploadedAny = false;
     try {
@@ -119,6 +135,9 @@ export const FindingDetail: React.FC = () => {
         const formData = new FormData();
         formData.append('file', blobs[i], 'after.jpg');
         formData.append('kind', 'after');
+        if (isAdmin && photoDate) {
+          formData.append('photo_date', photoDate);
+        }
         await api.post(`/findings/${id}/photos`, formData);
         uploadedAny = true;
         onProgress?.(i + 1, blobs.length);
@@ -128,6 +147,39 @@ export const FindingDetail: React.FC = () => {
       if (uploadedAny) {
         await fetchFinding();
       }
+    }
+  };
+
+  const handleUpdatePhotoDate = async (photoId: number, newDate: string) => {
+    setActionError(null);
+    await api.patch(`/photos/${photoId}`, { photo_date: newDate });
+    await fetchFinding();
+  };
+
+  const handleSaveFixDate = async () => {
+    const today = getVietnamToday();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fixDateInput)) {
+      setActionError(t('improve_date_invalid_error'));
+      return;
+    }
+    if (fixDateInput > today) {
+      setActionError(t('improve_date_future_error'));
+      return;
+    }
+
+    try {
+      setSavingFixDate(true);
+      setActionError(null);
+      await api.patch(`/findings/${id}/fix-date`, {
+        fixed_date: fixDateInput,
+        sync_after_photos: true,
+      });
+      setEditingFixDate(false);
+      await fetchFinding();
+    } catch (err: any) {
+      setActionError(err?.message || t('error'));
+    } finally {
+      setSavingFixDate(false);
     }
   };
 
@@ -324,9 +376,11 @@ export const FindingDetail: React.FC = () => {
             kind="after"
             canUpload={canFix}
             canDelete={() => canFix}
+            canEditDate={isAdmin}
             onUpload={handleUploadAfterPhoto}
             onUploadBatch={handleUploadAfterPhotoBatch}
             onDelete={handleDeletePhoto}
+            onEditPhotoDate={handleUpdatePhotoDate}
             onPhotoClick={(photo) => openLightbox(finding.photos || [], photo.id)}
             contextLabel={`${finding.area_code || ''} · ${finding.item_code || ''} · CAPA #${finding.id}`}
           />
@@ -413,17 +467,89 @@ export const FindingDetail: React.FC = () => {
       )}
 
       {/* Improvement Summary (if already fixed or closed) */}
-      {(finding.status === 'fixed' || finding.status === 'closed') && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-3">
-          <h3 className="font-bold text-sm text-slate-900">{t('fix_note')}</h3>
-          <p className="text-sm text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100">
-            {finding.fix_note || t('no_fix_note')}
-          </p>
-          <div className="text-xs text-slate-400">
-            {t('fixed_by_label')}: <span className="font-semibold text-slate-700">{finding.fixer_name}</span> ({finding.fixed_at})
+      {(finding.status === 'fixed' || finding.status === 'closed') && (() => {
+        const displayFixedDate =
+          extractVietnamDate(finding.fixed_at) ||
+          extractVietnamDate(finding.closed_at) ||
+          '';
+        return (
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-3">
+            <h3 className="font-bold text-sm text-slate-900">{t('fix_note')}</h3>
+            <p className="text-sm text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100">
+              {finding.fix_note || t('no_fix_note')}
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span>
+                  {t('fixed_by_label')}: <span className="font-semibold text-slate-700">{finding.fixer_name}</span>
+                </span>
+                {displayFixedDate && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-mono font-semibold">
+                    <Calendar className="w-3 h-3" />
+                    <span>{displayFixedDate}</span>
+                  </span>
+                )}
+              </div>
+
+              {isAdmin && !editingFixDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFixDateInput(displayFixedDate || getVietnamToday());
+                    setEditingFixDate(true);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>{t('edit_improve_date_btn')}</span>
+                </button>
+              )}
+            </div>
+
+            {isAdmin && editingFixDate && (
+              <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="finding-edit-fix-date"
+                    className="text-xs font-bold text-emerald-900"
+                  >
+                    {t('improve_photo_date_label')}:
+                  </label>
+                  <input
+                    id="finding-edit-fix-date"
+                    type="date"
+                    disabled={savingFixDate}
+                    max={getVietnamToday()}
+                    value={fixDateInput}
+                    onChange={(e) => setFixDateInput(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-slate-900 text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={savingFixDate}
+                    onClick={handleSaveFixDate}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {savingFixDate ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                    <span>{t('save')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingFixDate}
+                    onClick={() => setEditingFixDate(false)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>{t('cancel')}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Auditor Verification Section */}
       {canVerify && (

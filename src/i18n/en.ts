@@ -780,4 +780,15 @@ export const en: typeof vi = {
   chart_months_recorded: '{n} months scored',
   chart_vs_month: 'vs {month}',
   chart_resolved_short: 'resolved',
+
+  // Improvement Photo Date (Admin editable, default upload date)
+  improve_photo_date_label: 'Improvement Photo Date',
+  edit_improve_photo_date: 'Edit Improvement Photo Date',
+  edit_improve_date_btn: 'Edit Date',
+  improve_date_sync_hint: 'Changing the improvement photo date automatically syncs the completion date and updates 7-day On-Time metrics in Reports.',
+  improve_date_future_error: 'Improvement date cannot be in the future',
+  improve_date_invalid_error: 'Invalid date (expected YYYY-MM-DD)',
+  reset_to_today: 'Today',
+  improve_date_short: 'Improved',
+  improve_date_saved: 'Improvement date updated',
 };

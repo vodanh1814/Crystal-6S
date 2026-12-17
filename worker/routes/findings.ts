@@ -12,6 +12,12 @@ import { getVietnamToday, daysRemaining } from '../lib/week';
 import { recalculateAuditScores } from '../lib/auditScores';
 import { logActivity } from '../lib/activity';
 import { calculateAppliedPenalty } from '../lib/scoring';
+import {
+  enrichPhotoDate,
+  resolveEffectiveFixedDate,
+  resolveUploadPhotoDate,
+  validateAdminEditDate,
+} from '../lib/photoDate';
 
 export const findingsRouter = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -104,10 +110,11 @@ findingsRouter.get('/', async (c) => {
         .bind(...chunk)
         .all<Photo>();
       for (const p of photosRes.results || []) {
-        if (!photosByFindingId.has(p.finding_id)) {
-          photosByFindingId.set(p.finding_id, []);
+        const enrichedPhoto = enrichPhotoDate(p);
+        if (!photosByFindingId.has(enrichedPhoto.finding_id)) {
+          photosByFindingId.set(enrichedPhoto.finding_id, []);
         }
-        photosByFindingId.get(p.finding_id)!.push(p);
+        photosByFindingId.get(enrichedPhoto.finding_id)!.push(enrichedPhoto);
       }
     }
   }
@@ -282,7 +289,7 @@ findingsRouter.get('/:id', async (c) => {
 
     history.push({
       ...prevRow,
-      photos: prevPhotos.results || [],
+      photos: (prevPhotos.results || []).map((p) => enrichPhotoDate(p)),
     });
 
     currPrevId = prevRow.prev_finding_id;
@@ -296,7 +303,7 @@ findingsRouter.get('/:id', async (c) => {
       ...finding,
       days_remaining: diff,
       is_overdue: finding.status === 'open' && diff < 0,
-      photos: photosRes.results || [],
+      photos: (photosRes.results || []).map((p) => enrichPhotoDate(p)),
       history,
     },
   });
@@ -577,27 +584,101 @@ findingsRouter.post('/:id/fix', async (c) => {
   }
 
   // Must have >= 1 after photo
-  const afterPhotos = await c.env.DB
-    .prepare("SELECT COUNT(*) as cnt FROM photos WHERE finding_id = ? AND kind = 'after'")
+  const afterPhotosRes = await c.env.DB
+    .prepare("SELECT id, photo_date, created_at FROM photos WHERE finding_id = ? AND kind = 'after'")
     .bind(id)
-    .first<{ cnt: number }>();
+    .all<Pick<Photo, 'id' | 'photo_date' | 'created_at'>>();
 
-  if (!afterPhotos || afterPhotos.cnt < 1) {
+  const afterPhotoRows = afterPhotosRes.results || [];
+  if (afterPhotoRows.length < 1) {
     return c.json({ error: 'At least one improvement ("after") photo is required' }, 400);
+  }
+
+  const today = getVietnamToday();
+  let fixedAt: string;
+  if (isAdmin(user) && body.fixed_date !== undefined && String(body.fixed_date).trim() !== '') {
+    const dateRes = validateAdminEditDate(body.fixed_date, today);
+    if (!dateRes.ok) {
+      return c.json({ error: dateRes.error }, 400);
+    }
+    fixedAt = dateRes.date;
+  } else {
+    fixedAt = resolveEffectiveFixedDate(afterPhotoRows, today);
   }
 
   await c.env.DB
     .prepare(`
       UPDATE findings
-      SET status = 'fixed', fix_note = ?, fixed_by = ?, fixed_at = datetime('now')
+      SET status = 'fixed', fix_note = ?, fixed_by = ?, fixed_at = ?
       WHERE id = ?
     `)
-    .bind(fixNote, user.id, id)
+    .bind(fixNote, user.id, fixedAt, id)
     .run();
 
-  await logActivity(c.env.DB, user.id, 'fix_finding', 'finding', id, fixNote);
+  await logActivity(c.env.DB, user.id, 'fix_finding', 'finding', id, `fixed_at=${fixedAt}; ${fixNote}`);
 
-  return c.json({ ok: true, status: 'fixed' });
+  return c.json({ ok: true, status: 'fixed', fixed_at: fixedAt });
+});
+
+// PATCH /api/findings/:id/fix-date - Admin edits improvement date on fixed/closed finding
+findingsRouter.patch('/:id/fix-date', async (c) => {
+  const user = c.get('user');
+  if (!isAdmin(user)) {
+    return c.json({ error: 'Forbidden: Only Admin can edit improvement date' }, 403);
+  }
+
+  const id = parseInt(c.req.param('id'), 10);
+  if (isNaN(id)) {
+    return c.json({ error: 'Invalid finding ID' }, 400);
+  }
+
+  const finding = await c.env.DB
+    .prepare('SELECT id, status, fixed_at FROM findings WHERE id = ?')
+    .bind(id)
+    .first<Pick<Finding, 'id' | 'status' | 'fixed_at'>>();
+
+  if (!finding) {
+    return c.json({ error: 'Finding not found' }, 404);
+  }
+
+  if (finding.status !== 'fixed' && finding.status !== 'closed') {
+    return c.json({ error: 'Improvement date can only be edited on fixed or closed findings' }, 400);
+  }
+
+  const body = await c.req.json().catch(() => ({}));
+  const dateRes = validateAdminEditDate(body.fixed_date, getVietnamToday());
+  if (!dateRes.ok) {
+    return c.json({ error: dateRes.error }, 400);
+  }
+
+  const syncAfterPhotos = body.sync_after_photos !== false;
+
+  await c.env.DB
+    .prepare('UPDATE findings SET fixed_at = ? WHERE id = ?')
+    .bind(dateRes.date, id)
+    .run();
+
+  if (syncAfterPhotos) {
+    await c.env.DB
+      .prepare("UPDATE photos SET photo_date = ? WHERE finding_id = ? AND kind = 'after'")
+      .bind(dateRes.date, id)
+      .run();
+  }
+
+  await logActivity(
+    c.env.DB,
+    user.id,
+    'update_fix_date',
+    'finding',
+    id,
+    `fixed_at=${dateRes.date}, sync_after_photos=${syncAfterPhotos}`
+  );
+
+  return c.json({
+    ok: true,
+    fixed_at: dateRes.date,
+    synced_after_photos: syncAfterPhotos,
+  });
 });
 
 // POST /api/findings/:id/verify - Auditor verifies fixed finding (close / reject)
@@ -734,6 +815,17 @@ findingsRouter.post('/:id/photos', async (c) => {
   }
 
   try {
+    const requestedDate = formData.get('photo_date') !== null ? String(formData.get('photo_date')) : null;
+    const dateResolution = resolveUploadPhotoDate({
+      kind: kind as 'before' | 'after',
+      isUserAdmin: isAdmin(user),
+      requestedDate,
+      today: getVietnamToday(),
+    });
+    if (!dateResolution.ok) {
+      return c.json({ error: dateResolution.error }, 400);
+    }
+
     const key = `f/${id}/${kind}/${crypto.randomUUID()}.jpg`;
     const buffer = await file.arrayBuffer();
 
@@ -746,12 +838,19 @@ findingsRouter.post('/:id/photos', async (c) => {
     }
 
     const insertRes = await c.env.DB
-      .prepare('INSERT INTO photos (finding_id, kind, r2_key, uploaded_by) VALUES (?, ?, ?, ?)')
-      .bind(id, kind, key, user.id)
+      .prepare('INSERT INTO photos (finding_id, kind, r2_key, uploaded_by, photo_date) VALUES (?, ?, ?, ?, ?)')
+      .bind(id, kind, key, user.id, dateResolution.photoDate)
       .run();
 
     const photoId = insertRes.meta.last_row_id as number;
-    await logActivity(c.env.DB, user.id, 'upload_photo', 'photo', photoId, `finding_id=${id}, kind=${kind}`);
+    await logActivity(
+      c.env.DB,
+      user.id,
+      'upload_photo',
+      'photo',
+      photoId,
+      `finding_id=${id}, kind=${kind}, photo_date=${dateResolution.photoDate}`
+    );
 
     return c.json({
       photo: {
@@ -760,6 +859,7 @@ findingsRouter.post('/:id/photos', async (c) => {
         kind,
         r2_key: key,
         uploaded_by: user.id,
+        photo_date: dateResolution.photoDate,
       },
     }, 201);
   } catch (err: any) {

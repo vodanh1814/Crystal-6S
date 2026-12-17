@@ -778,4 +778,15 @@ export const vi = {
   chart_months_recorded: '{n} tháng có điểm',
   chart_vs_month: 'so với {month}',
   chart_resolved_short: 'đã xử lý',
+
+  // Improvement Photo Date (Admin editable, default upload date)
+  improve_photo_date_label: 'Ngày ảnh khắc phục',
+  edit_improve_photo_date: 'Chỉnh sửa ngày ảnh khắc phục',
+  edit_improve_date_btn: 'Sửa ngày',
+  improve_date_sync_hint: 'Thay đổi ngày ảnh khắc phục sẽ tự động đồng bộ ngày hoàn thành và cập nhật tỷ lệ Đúng hạn 7 ngày trên Báo cáo.',
+  improve_date_future_error: 'Ngày khắc phục không được lớn hơn ngày hiện tại',
+  improve_date_invalid_error: 'Ngày không hợp lệ (định dạng YYYY-MM-DD)',
+  reset_to_today: 'Hôm nay',
+  improve_date_short: 'Khắc phục',
+  improve_date_saved: 'Đã cập nhật ngày khắc phục',
 };

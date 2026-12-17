@@ -5,6 +5,7 @@ import { isAdmin } from '../lib/permissions';
 import { getISOWeek, getVietnamToday, addDays, daysRemaining } from '../lib/week';
 import { calculateMonthlyScore, isScorePassing, cleanHistoricalScore, getScoreStatus } from '../lib/scoring';
 import { normalizeDashboardLayout } from '../lib/theme';
+import { extractVietnamDate } from '../lib/photoDate';
 
 export const reportsRouter = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -53,14 +54,14 @@ function computeRemediationAnalytics(
       if (isResolved) {
         resolved++;
         const resolvedTimestamp = r.fixed_at || r.closed_at || '';
-        const resolvedDateStr = resolvedTimestamp ? resolvedTimestamp.slice(0, 10) : r.due_date;
+        const resolvedDateStr = extractVietnamDate(resolvedTimestamp) || r.due_date;
         if (resolvedDateStr <= r.due_date) {
           onTime++;
         } else {
           lateResolved++;
         }
 
-        const startDateStr = (r.audit_date || r.created_at || '').slice(0, 10);
+        const startDateStr = extractVietnamDate(r.audit_date || r.created_at);
         if (startDateStr && resolvedDateStr) {
           const startMs = Date.parse(`${startDateStr}T00:00:00Z`);
           const endMs = Date.parse(`${resolvedDateStr}T00:00:00Z`);

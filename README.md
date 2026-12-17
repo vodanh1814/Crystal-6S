@@ -1,11 +1,19 @@
 # Crystal 5S Audit — Hệ thống Đánh giá, Giám sát Andon & Cải tiến 5S Nhà Máy
 
 **Ngôn ngữ: [🇻🇳 Tiếng Việt](./README.md) · [🇬🇧 English](./README.en.md)**  
-**Phiên bản hiện tại: `v2.15.3`** (`2026-12-17`) · Xem lịch sử cập nhật chi tiết tại [CHANGELOG.md](./CHANGELOG.md) / [CHANGELOG.en.md](./CHANGELOG.en.md).  
+**Phiên bản hiện tại: `v2.16.0`** (`2026-12-17`) · Xem lịch sử cập nhật chi tiết tại [CHANGELOG.md](./CHANGELOG.md) / [CHANGELOG.en.md](./CHANGELOG.en.md).  
 **Tác giả: Simon** ([GitHub: @vodanh1814](https://github.com/vodanh1814))  
 **Kho lưu trữ chính thức:** [https://github.com/vodanh1814/Crystal-6S](https://github.com/vodanh1814/Crystal-6S)
 
 Ứng dụng web & bộ cài đặt độc lập toàn diện hỗ trợ kiểm tra, chấm điểm, theo dõi tiến độ khắc phục lỗi hình ảnh 2K và hiển thị bảng điện tử **Smart Factory Andon TV** cho hoạt động 5S (*Sort – Set in order – Shine – Standardize – Sustain*) tại nhà máy. Hệ thống hoạt động linh hoạt cả trên **Mạng nội bộ (Local LAN)** lẫn **Đám mây Cloudflare (Workers, D1 Database, R2 Object Storage)**.
+
+---
+
+## 1. Điểm nổi bật của phiên bản `v2.16.0`
+
+### 📅 Quyền Admin Chỉnh Sửa Ngày Ảnh Khắc Phục (`Improve / After`) & Đồng Bộ Báo Cáo
+- **Chọn & Chỉnh Sửa Ngày Chỉ Dành Cho Admin (`PhotoApprovalModal`, `PhotoUpload`, `FindingDetail`, `PATCH /api/photos/:id`, `PATCH /api/findings/:id/fix-date`)**: Admin có thể đặt ngày cho ảnh khắc phục (`after`) ngay khi duyệt tải lên hoặc chỉnh sửa lại sau khi đã tải lên (kể cả khi lỗi đã `fixed` / `closed`). Các tài khoản khác (và toàn bộ ảnh `before`) luôn mặc định lấy ngày tải lên theo giờ Việt Nam (`UTC+7`).
+- **Đồng Bộ Tự Động Tỷ Lệ Đúng Hạn 7 Ngày (`migrations/0009_photo_date.sql`, `worker/lib/photoDate.ts`, `worker/routes/reports.ts`)**: Lưu `photo_date` trên D1, hiển thị nhãn ngày trên thẻ ảnh Kanban / Gallery / Danh sách / Lightbox 2K, đồng bộ `findings.fixed_at` và tính toán chính xác các chỉ số hiệu quả khắc phục trên Dashboard & Báo cáo.
 
 ---
 

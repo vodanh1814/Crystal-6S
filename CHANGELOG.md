@@ -7,6 +7,21 @@ Mọi thay đổi quan trọng của hệ thống **Crystal 5S Audit** đều đ
 
 ---
 
+## [2.16.0] - 2026-12-17
+
+### Added
+- **Quyền Admin chỉnh sửa ngày cho ảnh khắc phục (`Improve / After`), mặc định ngày tải lên cho các quyền khác**:
+  - **Cơ sở dữ liệu (`migrations/0009_photo_date.sql`)**: Bổ sung cột `photo_date TEXT` vào bảng `photos` và backfill ngày theo giờ Việt Nam (`UTC+7`) từ `created_at`.
+  - **Worker API & Chuẩn hóa ngày (`worker/lib/photoDate.ts`, `worker/routes/photos.ts`, `worker/routes/findings.ts`, `worker/routes/audits.ts`, `worker/routes/reports.ts`)**:
+    - Bổ sung các hàm thuần (`isValidCalendarDate`, `extractVietnamDate`, `resolvePhotoDate`, `enrichPhotoDate`, `resolveEffectiveFixedDate`, `resolveUploadPhotoDate`, `validateAdminEditDate`).
+    - `POST /api/findings/:id/photos` & `POST /api/findings/:id/fix`: Chỉ `Admin` mới có thể đặt `photo_date` / `fixed_date` cho ảnh `after` (không vượt quá ngày hiện tại); mọi role khác và toàn bộ ảnh `before` mặc định ép về ngày tải lên (`getVietnamToday()`).
+    - Thêm `PATCH /api/photos/:id` và `PATCH /api/findings/:id/fix-date` (chỉ `Admin`) để chỉnh sửa ngày ảnh `after` hoặc ngày hoàn thành kể cả khi lỗi đã `fixed` / `closed`, đồng thời tự động đồng bộ `findings.fixed_at` và cập nhật thống kê Đúng hạn 7 ngày trong `computeRemediationAnalytics`.
+  - **Giao diện người dùng (`PhotoApprovalModal.tsx`, `PhotoUpload.tsx`, `FindingDetail.tsx`, `FindingsList.tsx`, `Lightbox.tsx`, `src/lib/date.ts`, `src/i18n/vi.ts`, `src/i18n/en.ts`)**:
+    - Hiển thị bộ chọn ngày (`Admin`) trước khi duyệt tải ảnh `after`, nút sửa ngày trực tiếp trên từng thẻ ảnh `after` và tại khối thông tin khắc phục trong `FindingDetail`, cùng nhãn ngày trên Kanban / Gallery / Danh sách / Lightbox 2K.
+  - **Kiểm thử tự động (`worker/lib/photoDate.test.ts`)**: Bổ sung 7 unit test xác minh logic ngày Việt Nam, phân quyền Admin-only và đồng bộ dữ liệu (74/74 tests passed).
+
+---
+
 ## [2.15.3] - 2026-12-17
 
 ### Changed

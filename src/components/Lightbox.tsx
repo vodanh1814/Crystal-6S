@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, ExternalLink, Calendar } from 'lucide-react';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n/context';
 
@@ -13,6 +13,7 @@ export interface LightboxPhoto {
   item_code?: string;
   description?: string;
   finding_id?: number;
+  photoDate?: string;
 }
 
 interface LightboxProps {
@@ -94,6 +95,12 @@ export const Lightbox: React.FC<LightboxProps> = ({
           {current.metaLabel && (
             <span className="px-2.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-xs font-mono font-bold text-sky-200">
               {current.metaLabel}
+            </span>
+          )}
+          {current.photoDate && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-xs font-mono font-bold text-emerald-200">
+              <Calendar className="w-3.5 h-3.5" />
+              <span>{current.photoDate}</span>
             </span>
           )}
           {photos.length > 1 && (

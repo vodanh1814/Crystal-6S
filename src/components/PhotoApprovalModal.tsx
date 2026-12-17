@@ -9,9 +9,11 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
+  Calendar,
 } from 'lucide-react';
 import { compressImageWithMeta, rotateImageBlob } from '../lib/imageCompression';
 import { formatFileSize, getRemainingPhotoSlots, MAX_PHOTOS_PER_KIND } from '../lib/auditEntry';
+import { getVietnamToday } from '../lib/date';
 import { useI18n } from '../i18n/context';
 import { Modal } from './Modal';
 import { Lightbox, type LightboxPhoto } from './Lightbox';
@@ -432,9 +434,11 @@ interface PhotoApprovalModalProps {
   maxPhotos?: number;
   initialFiles?: File[];
   contextLabel?: string;
+  allowDateEdit?: boolean;
   onApproveUpload: (
     blobs: Blob[],
-    onProgress?: (done: number, total: number) => void
+    onProgress?: (done: number, total: number) => void,
+    photoDate?: string
   ) => Promise<void>;
 }
 
@@ -449,6 +453,7 @@ export const PhotoApprovalModal: React.FC<PhotoApprovalModalProps> = ({
   maxPhotos = MAX_PHOTOS_PER_KIND,
   initialFiles,
   contextLabel,
+  allowDateEdit = false,
   onApproveUpload,
 }) => {
   const { t } = useI18n();
@@ -462,6 +467,7 @@ export const PhotoApprovalModal: React.FC<PhotoApprovalModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [photoDate, setPhotoDate] = useState<string>(() => getVietnamToday());
 
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
@@ -556,6 +562,7 @@ export const PhotoApprovalModal: React.FC<PhotoApprovalModalProps> = ({
     if (!wasOpenRef.current) {
       wasOpenRef.current = true;
       sessionTokenRef.current += 1;
+      setPhotoDate(getVietnamToday());
       if (initialFiles && initialFiles.length > 0) {
         void addFiles(initialFiles, true);
       }
@@ -623,6 +630,19 @@ export const PhotoApprovalModal: React.FC<PhotoApprovalModalProps> = ({
 
   const handleApproveAndUpload = async () => {
     if (uploading || staged.length === 0) return;
+    const canOverrideDate = Boolean(allowDateEdit && kind === 'after');
+    const today = getVietnamToday();
+    if (canOverrideDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(photoDate)) {
+        setErrorMsg(t('improve_date_invalid_error'));
+        return;
+      }
+      if (photoDate > today) {
+        setErrorMsg(t('improve_date_future_error'));
+        return;
+      }
+    }
+
     setErrorMsg(null);
     setUploading(true);
     setUploadDone(0);
@@ -635,7 +655,8 @@ export const PhotoApprovalModal: React.FC<PhotoApprovalModalProps> = ({
           succeededCount = done;
           setUploadDone(done);
           setUploadTotal(total);
-        }
+        },
+        canOverrideDate ? photoDate : undefined
       );
       revokeStagedPhotos(staged);
       setStaged([]);
@@ -857,6 +878,42 @@ export const PhotoApprovalModal: React.FC<PhotoApprovalModalProps> = ({
               </div>
             )}
           </div>
+
+          {allowDateEdit && kind === 'after' && (
+            <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="approval-photo-date"
+                className="flex items-center gap-1.5 text-xs font-bold text-emerald-900"
+              >
+                <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{t('improve_photo_date_label')}</span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-black uppercase">
+                  Admin
+                </span>
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="approval-photo-date"
+                  type="date"
+                  disabled={uploading}
+                  max={getVietnamToday()}
+                  value={photoDate}
+                  onChange={(e) => setPhotoDate(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-slate-900 text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                {photoDate !== getVietnamToday() && (
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => setPhotoDate(getVietnamToday())}
+                    className="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {t('reset_to_today')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {errorMsg && (
             <div

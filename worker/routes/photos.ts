@@ -3,6 +3,8 @@ import type { Env, Variables, Photo } from '../types';
 import { authMiddleware } from '../lib/auth';
 import { isAdmin, canAuditArea, canManageArea } from '../lib/permissions';
 import { logActivity } from '../lib/activity';
+import { getVietnamToday } from '../lib/week';
+import { resolveEffectiveFixedDate, validateAdminEditDate } from '../lib/photoDate';
 
 export const photosRouter = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -90,4 +92,83 @@ photosRouter.delete('/:id', authMiddleware, async (c) => {
   await logActivity(c.env.DB, user.id, 'delete_photo', 'photo', id);
 
   return c.json({ ok: true });
+});
+
+// PATCH /api/photos/:id - Admin edits improvement ('after') photo date and syncs findings.fixed_at
+photosRouter.patch('/:id', authMiddleware, async (c) => {
+  const user = c.get('user');
+  if (!isAdmin(user)) {
+    return c.json({ error: 'Forbidden: Only Admin can edit improvement photo date' }, 403);
+  }
+
+  const id = parseInt(c.req.param('id') || '', 10);
+  if (isNaN(id)) {
+    return c.json({ error: 'Invalid photo ID' }, 400);
+  }
+
+  const photo = await c.env.DB
+    .prepare(`
+      SELECT p.*, f.status as finding_status, f.fixed_at as finding_fixed_at
+      FROM photos p
+      JOIN findings f ON f.id = p.finding_id
+      WHERE p.id = ?
+    `)
+    .bind(id)
+    .first<Photo & { finding_status: string; finding_fixed_at: string | null }>();
+
+  if (!photo) {
+    return c.json({ error: 'Photo not found' }, 404);
+  }
+
+  if (photo.kind !== 'after') {
+    return c.json({ error: 'Only improvement (after) photo dates can be edited' }, 400);
+  }
+
+  const body = await c.req.json().catch(() => ({}));
+  const dateRes = validateAdminEditDate(body.photo_date, getVietnamToday());
+  if (!dateRes.ok) {
+    return c.json({ error: dateRes.error }, 400);
+  }
+
+  await c.env.DB
+    .prepare('UPDATE photos SET photo_date = ? WHERE id = ?')
+    .bind(dateRes.date, id)
+    .run();
+
+  let syncedFixedAt: string | null = photo.finding_fixed_at;
+  if (photo.finding_status === 'fixed' || photo.finding_status === 'closed') {
+    const afterPhotosRes = await c.env.DB
+      .prepare("SELECT id, photo_date, created_at FROM photos WHERE finding_id = ? AND kind = 'after'")
+      .bind(photo.finding_id)
+      .all<Pick<Photo, 'id' | 'photo_date' | 'created_at'>>();
+
+    syncedFixedAt = resolveEffectiveFixedDate(afterPhotosRes.results || [], dateRes.date);
+    await c.env.DB
+      .prepare('UPDATE findings SET fixed_at = ? WHERE id = ?')
+      .bind(syncedFixedAt, photo.finding_id)
+      .run();
+  }
+
+  await logActivity(
+    c.env.DB,
+    user.id,
+    'update_photo_date',
+    'photo',
+    id,
+    `finding_id=${photo.finding_id}, photo_date=${dateRes.date}, fixed_at=${syncedFixedAt ?? ''}`
+  );
+
+  return c.json({
+    ok: true,
+    photo: {
+      id: photo.id,
+      finding_id: photo.finding_id,
+      kind: photo.kind,
+      r2_key: photo.r2_key,
+      uploaded_by: photo.uploaded_by,
+      created_at: photo.created_at,
+      photo_date: dateRes.date,
+    },
+    finding_fixed_at: syncedFixedAt,
+  });
 });

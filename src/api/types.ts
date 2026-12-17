@@ -49,6 +49,7 @@ export interface Photo {
   kind: 'before' | 'after';
   r2_key: string;
   uploaded_by: number;
+  photo_date?: string | null;
   created_at: string;
 }
 

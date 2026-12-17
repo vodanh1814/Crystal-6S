@@ -20,6 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n/context';
 import { StatusBadge } from '../components/StatusBadge';
 import { Lightbox, type LightboxPhoto } from '../components/Lightbox';
+import { extractVietnamDate, resolveDisplayPhotoDate } from '../lib/date';
 import type { Finding, Area, Photo } from '../api/types';
 
 export const FindingsList: React.FC = () => {
@@ -91,6 +92,7 @@ export const FindingsList: React.FC = () => {
       item_code: finding.item_code,
       description: finding.description || (lang === 'en' ? finding.content_en : finding.content_vi),
       finding_id: finding.id,
+      photoDate: p.kind === 'after' ? resolveDisplayPhotoDate(p.photo_date, p.created_at) : undefined,
     }));
 
     const idx = lbPhotos.findIndex((p) => p.id === selectedPhotoId);
@@ -348,6 +350,10 @@ export const FindingsList: React.FC = () => {
             const allPhotos = finding.photos || [];
             const beforePhotos = allPhotos.filter((p) => p.kind === 'before');
             const afterPhotos = allPhotos.filter((p) => p.kind === 'after');
+            const listAfterDate =
+              afterPhotos.length > 0
+                ? resolveDisplayPhotoDate(afterPhotos[0].photo_date, afterPhotos[0].created_at)
+                : extractVietnamDate(finding.fixed_at);
 
             return (
               <div
@@ -391,6 +397,14 @@ export const FindingsList: React.FC = () => {
                     </span>
                     <span>·</span>
                     <span>{t('due_date')}: {finding.due_date}</span>
+                    {listAfterDate && (
+                      <>
+                        <span>·</span>
+                        <span className="text-emerald-700 font-semibold font-mono">
+                          {t('improve_date_short')}: {listAfterDate}
+                        </span>
+                      </>
+                    )}
                     {finding.fix_note && (
                       <>
                         <span>·</span>
@@ -445,6 +459,11 @@ export const FindingsList: React.FC = () => {
                           className="w-full h-full object-cover group-hover/img:scale-105 transition"
                           loading="lazy"
                         />
+                        {listAfterDate && (
+                          <span className="absolute top-0.5 right-0.5 px-1 rounded bg-slate-950/75 text-emerald-300 text-[8px] font-mono">
+                            {listAfterDate.slice(5)}
+                          </span>
+                        )}
                         <span className="absolute bottom-0 inset-x-0 bg-emerald-700/85 text-[9px] font-bold text-white text-center py-0.5 uppercase tracking-wider">
                           After
                         </span>
@@ -480,6 +499,10 @@ export const FindingsList: React.FC = () => {
             const allPhotos = finding.photos || [];
             const beforePhotos = allPhotos.filter((p) => p.kind === 'before');
             const afterPhotos = allPhotos.filter((p) => p.kind === 'after');
+            const listAfterDate =
+              afterPhotos.length > 0
+                ? resolveDisplayPhotoDate(afterPhotos[0].photo_date, afterPhotos[0].created_at)
+                : extractVietnamDate(finding.fixed_at);
 
             return (
               <div
@@ -554,6 +577,11 @@ export const FindingsList: React.FC = () => {
                         <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-emerald-600/90 text-white text-[10px] font-black uppercase tracking-wider shadow">
                           {t('after_label')}
                         </span>
+                        {resolveDisplayPhotoDate(afterPhotos[0].photo_date, afterPhotos[0].created_at) && (
+                          <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[10px] font-mono shadow">
+                            {resolveDisplayPhotoDate(afterPhotos[0].photo_date, afterPhotos[0].created_at)}
+                          </span>
+                        )}
                         <div className="absolute inset-0 bg-black/25 opacity-0 group-hover/thumb:opacity-100 transition flex items-center justify-center text-white">
                           <ZoomIn className="w-5 h-5" />
                         </div>
@@ -778,6 +806,11 @@ export const FindingsList: React.FC = () => {
                                 <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-emerald-600/90 text-white text-[9px] font-black uppercase tracking-wider">
                                   {lang === 'en' ? 'AFTER FIX' : 'SAU KHẮC PHỤC'}
                                 </span>
+                                {resolveDisplayPhotoDate(afterPhotos[0].photo_date, afterPhotos[0].created_at) && (
+                                  <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-slate-950/75 text-emerald-300 text-[9px] font-mono">
+                                    {resolveDisplayPhotoDate(afterPhotos[0].photo_date, afterPhotos[0].created_at)}
+                                  </span>
+                                )}
                                 <div className="absolute inset-0 bg-black/25 opacity-0 group-hover/thumb:opacity-100 transition flex items-center justify-center text-white">
                                   <ZoomIn className="w-4 h-4" />
                                 </div>

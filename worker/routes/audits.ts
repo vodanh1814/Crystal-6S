@@ -12,6 +12,7 @@ import {
 import { calculateAppliedPenalty } from '../lib/scoring';
 import { recalculateAuditScores } from '../lib/auditScores';
 import { logActivity } from '../lib/activity';
+import { enrichPhotoDate } from '../lib/photoDate';
 
 export const auditsRouter = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -245,7 +246,7 @@ auditsRouter.get('/:id', async (c) => {
       if (!photosByFinding.has(p.finding_id)) {
         photosByFinding.set(p.finding_id, []);
       }
-      photosByFinding.get(p.finding_id)!.push(p);
+      photosByFinding.get(p.finding_id)!.push(enrichPhotoDate(p));
     }
   }
 
