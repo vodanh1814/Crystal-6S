@@ -1,11 +1,19 @@
 # Crystal 5S Audit — Hệ thống Đánh giá, Giám sát Andon & Cải tiến 5S Nhà Máy
 
 **Ngôn ngữ: [🇻🇳 Tiếng Việt](./README.md) · [🇬🇧 English](./README.en.md)**  
-**Phiên bản hiện tại: `v2.16.1`** (`2026-12-17`) · Xem lịch sử cập nhật chi tiết tại [CHANGELOG.md](./CHANGELOG.md) / [CHANGELOG.en.md](./CHANGELOG.en.md).  
+**Phiên bản hiện tại: `v2.16.2`** (`2026-12-29`) · Xem lịch sử cập nhật chi tiết tại [CHANGELOG.md](./CHANGELOG.md) / [CHANGELOG.en.md](./CHANGELOG.en.md).  
 **Tác giả: Simon** ([GitHub: @vodanh1814](https://github.com/vodanh1814))  
 **Kho lưu trữ chính thức:** [https://github.com/vodanh1814/Crystal-6S](https://github.com/vodanh1814/Crystal-6S)
 
 Ứng dụng web & bộ cài đặt độc lập toàn diện hỗ trợ kiểm tra, chấm điểm, theo dõi tiến độ khắc phục lỗi hình ảnh 2K và hiển thị bảng điện tử **Smart Factory Andon TV** cho hoạt động 5S (*Sort – Set in order – Shine – Standardize – Sustain*) tại nhà máy. Hệ thống hoạt động linh hoạt cả trên **Mạng nội bộ (Local LAN)** lẫn **Đám mây Cloudflare (Workers, D1 Database, R2 Object Storage)**.
+
+---
+
+## 1. Điểm nổi bật của phiên bản `v2.16.2`
+
+### 📐 Tự Co Giãn Container (`@container`) & Typography Linh Hoạt (`clamp/cqi`) — Chống Đè/Rớt Chữ Trên Mọi DPI
+- **Bố Cục Tự Điều Chỉnh Theo Bề Rộng Thực (`index.html`, `src/index.css`, `Dashboard.tsx`, `Layout.tsx`)**: Giữ nguyên thiết kế *Bento Telemetry 2.0*, gỡ khóa `overflow-y: hidden` ngoài chế độ Full TV, bổ sung `@container` queries (`workspace`, `radar-panel`, `area-grid`, `area-card`) tự động chia cột KPI/Khu vực/Kanban/Split-Screen theo chiều rộng thực khi mở hoặc thu gọn Sidebar `224px`, và tự ẩn mini sparkline khi thẻ hẹp.
+- **Chữ Tự Co Giãn & Chống Vỡ Pill/SVG (`ScoreBadge`, `StatusBadge`, `AreaTrendModal`, `Modal`, `FindingsList`, `AuditDetail`, `Reports`, `Admin*`)**: Thêm `<meta name="text-scale" content="scale" />`, utility chữ `clamp(..., cqi, ...)` đạt chuẩn WCAG 1.4.4, mở rộng `viewBox` cho Hero Gauge & 5S Radar, đảm bảo `min-h-[180px]` cho biểu đồ 12 tuần và kiểm thử 0 tràn/0 va chạm trên `1280×600` (150% DPI), `1366×660`, `1536×740` (125% DPI), `1920×1080` và `375×812`.
 
 ---
 

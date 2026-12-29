@@ -170,12 +170,12 @@ export const AdminAreas: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {areas.map((area) => (
                   <tr key={area.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3.5 px-4 font-black text-slate-900">{area.code}</td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-700">{area.name}</td>
-                    <td className="py-3.5 px-4 text-center font-mono text-xs">{area.sort_order}</td>
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3.5 px-4 font-black text-slate-900 whitespace-nowrap">{area.code}</td>
+                    <td className="py-3.5 px-4 font-semibold text-slate-700 min-w-[160px]">{area.name}</td>
+                    <td className="py-3.5 px-4 text-center font-mono text-xs whitespace-nowrap">{area.sort_order}</td>
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       <span
-                        className={`text-xs font-bold px-2 py-0.5 rounded ${
+                        className={`pill-nowrap text-xs font-bold px-2 py-0.5 rounded ${
                           area.active === 1
                             ? 'bg-emerald-100 text-emerald-800'
                             : 'bg-slate-100 text-slate-500'
@@ -184,21 +184,21 @@ export const AdminAreas: React.FC = () => {
                         {area.active === 1 ? t('active') : t('inactive')}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-right space-x-2">
+                    <td className="py-3.5 px-4 text-right space-x-2 whitespace-nowrap">
                       <button
                         onClick={() => openNaModal(area)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+                        className="pill-nowrap inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
                         title={t('na_matrix')}
                       >
-                        <CheckSquare className="w-3.5 h-3.5 text-blue-600" />
+                        <CheckSquare className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                         <span>NA</span>
                       </button>
                       <button
                         onClick={() => openEditModal(area)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+                        className="pill-nowrap inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
                         title={t('edit')}
                       >
-                        <Edit2 className="w-3.5 h-3.5" />
+                        <Edit2 className="w-3.5 h-3.5 shrink-0" />
                         <span>{t('edit')}</span>
                       </button>
                     </td>

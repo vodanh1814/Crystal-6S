@@ -131,6 +131,17 @@ html[data-color-mode="light"] body {
     -webkit-tap-highlight-color: transparent;
   }
 
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  li,
+  td,
+  th {
+    overflow-wrap: break-word;
+  }
+
   .font-mono,
   .tabular-nums {
     font-family: 'Fira Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -274,14 +285,34 @@ html[data-color-mode="light"] body {
   letter-spacing: -0.02em;
 }
 
+.cq-kpi-card {
+  container-type: inline-size;
+  container-name: kpi-card;
+  min-width: 0;
+}
+
+.cq-radar-panel {
+  container-type: inline-size;
+  container-name: radar-panel;
+  min-width: 0;
+}
+
 .cq-area-grid {
   container-type: inline-size;
   container-name: area-grid;
+  min-width: 0;
 }
 
 .cq-card {
   container-type: inline-size;
   container-name: area-card;
+  min-width: 0;
+}
+
+.cq-modal-card {
+  container-type: inline-size;
+  container-name: modal-card;
+  min-width: 0;
 }
 
 .scroll-pane {
@@ -300,12 +331,16 @@ html[data-color-mode="light"] body {
 
 .theme-tv-canvas,
 .theme-workspace {
+  width: 100%;
+  container-type: inline-size;
+  container-name: workspace;
   background-color: var(--app-bg);
   background-image: var(--app-bg-accent);
   color: var(--app-text);
 }
 
 .theme-workspace {
+  scrollbar-gutter: stable;
   scroll-padding-bottom: 6.5rem;
 }
 
@@ -319,25 +354,234 @@ html[data-color-mode="light"] body {
 
 .theme-tv-canvas {
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
-/* Single-frame zero-scroll dashboard on xl desktop & TV screens (>=1280w, >=500h).
-   Phones and tablets (<1280w) keep natural vertical scrolling. */
-@media (min-width: 1280px) and (min-height: 500px) {
-  .theme-tv-canvas {
-    overflow-y: hidden;
+/* Normal browser windows use intrinsic heights & smooth vertical scroll so text never crushes or overlaps across DPI scales.
+   Single-frame 100dvh lock applies strictly to Full TV / Fullscreen mode below. */
+.dashboard-shell {
+  flex: 1 0 auto;
+  height: auto;
+  min-height: min-content;
+}
+
+.dash-row-main {
+  flex: 1 0 auto;
+  min-height: min-content;
+}
+
+.dash-panel-a {
+  flex: 44 0 auto;
+  height: auto;
+}
+
+.dash-panel-b {
+  flex: 56 0 auto;
+  height: auto;
+}
+
+.dash-panel-c {
+  flex: 60 0 auto;
+  height: auto;
+}
+
+.dash-panel-d {
+  flex: 40 0 auto;
+  height: auto;
+}
+
+.cq-area-matrix {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: 1fr;
+  height: auto;
+  flex: 1 0 auto;
+}
+
+/* Container-aware responsive grids (account for 224px Sidebar width & DPI scaling) */
+.cq-kpi-strip {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cq-kpi-strip > .cq-kpi-span-mobile {
+  grid-column: span 2 / span 2;
+}
+
+@container workspace (min-width: 520px) and (max-width: 899px) {
+  .cq-kpi-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .dashboard-row-2 {
-    flex: 17 17 0%;
-    min-height: 0;
-  }
-  .dashboard-row-3 {
-    flex: 8 8 0%;
-    min-height: 0;
+  .cq-kpi-strip > .cq-kpi-span-mobile {
+    grid-column: auto;
   }
 }
 
-/* Compact vertical scaling for 1366x768 & 1440x900 16:10 laptops so all 15 areas & charts stay inside 100dvh */
+@container workspace (min-width: 900px) {
+  .cq-kpi-strip {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .cq-kpi-strip > .cq-kpi-span-mobile {
+    grid-column: auto;
+  }
+}
+
+@container workspace (max-width: 1119px) {
+  .cq-bento-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cq-bento-main > * {
+    grid-column: 1 / -1;
+  }
+}
+
+@container workspace (min-width: 1120px) {
+  .cq-bento-main {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .cq-bento-left {
+    grid-column: span 4 / span 4;
+  }
+  .cq-bento-right {
+    grid-column: span 8 / span 8;
+  }
+}
+
+@container workspace (max-width: 919px) {
+  .cq-kanban-tabs {
+    display: grid;
+  }
+  .cq-kanban-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cq-kanban-col[data-mobile-hidden="true"] {
+    display: none;
+  }
+}
+
+@container workspace (min-width: 920px) {
+  .cq-kanban-tabs {
+    display: none;
+  }
+  .cq-kanban-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cq-kanban-col {
+    display: flex !important;
+  }
+}
+
+@container workspace (max-width: 899px) {
+  .cq-audit-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cq-audit-split > * {
+    grid-column: 1 / -1;
+  }
+  .cq-audit-mobile-areas {
+    display: block;
+  }
+  .cq-audit-desktop-areas {
+    display: none;
+  }
+}
+
+@container workspace (min-width: 900px) {
+  .cq-audit-split {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .cq-audit-left {
+    grid-column: span 4 / span 4;
+  }
+  .cq-audit-right {
+    grid-column: span 8 / span 8;
+  }
+  .cq-audit-mobile-areas {
+    display: none;
+  }
+  .cq-audit-desktop-areas {
+    display: flex;
+  }
+}
+
+@container radar-panel (max-width: 305px) {
+  .cq-radar-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container radar-panel (min-width: 306px) {
+  .cq-radar-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container area-grid (min-width: 440px) {
+  .cq-area-matrix {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container area-grid (min-width: 620px) {
+  .cq-area-matrix {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container area-grid (min-width: 780px) {
+  .cq-area-matrix {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@container area-card (max-width: 150px) {
+  .cq-sparkline {
+    display: none !important;
+  }
+}
+
+@container area-card (min-width: 151px) {
+  .cq-sparkline {
+    display: block;
+  }
+}
+
+/* Container-relative fluid typography utilities (WCAG 1.4.4 safe: max <= 2.5 * min) */
+.fluid-kpi-value {
+  font-size: clamp(1.125rem, 0.68rem + 4.2cqi, 1.55rem);
+  line-height: 1.05;
+}
+
+.fluid-kpi-label {
+  font-size: clamp(0.625rem, 0.48rem + 1cqi, 0.72rem);
+  line-height: 1.25;
+}
+
+.fluid-area-title {
+  font-size: clamp(0.72rem, 0.52rem + 1.7cqi, 0.85rem);
+  line-height: 1.25;
+}
+
+.fluid-area-score {
+  font-size: clamp(1.02rem, 0.62rem + 3.6cqi, 1.35rem);
+  line-height: 1.05;
+}
+
+.fluid-area-meta {
+  font-size: clamp(0.58rem, 0.46rem + 0.85cqi, 0.68rem);
+  line-height: 1.2;
+}
+
+.fluid-modal-kpi {
+  font-size: clamp(1.1rem, 0.78rem + 2.2cqi, 1.5rem);
+  line-height: 1.1;
+}
+
+.pill-nowrap {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Compact vertical scaling for 1366x768 & 1440x900 16:10 laptops so all 15 areas & charts stay airy */
 @media (min-width: 1024px) and (max-height: 840px) {
   .dash-compact-shell {
     padding: 0.5rem 0.65rem !important;
@@ -354,32 +598,72 @@ html[data-color-mode="light"] body {
   }
 }
 
-:fullscreen .theme-tv-canvas,
-:-webkit-full-screen .theme-tv-canvas,
-.full-tv-mode .theme-tv-canvas {
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .theme-tv-canvas {
   overflow-y: hidden;
   height: 100% !important;
-  max-height: 100vh;
+  max-height: 100dvh;
+  scrollbar-gutter: auto;
 }
 
-:fullscreen .dashboard-container,
-:-webkit-full-screen .dashboard-container,
-.full-tv-mode .dashboard-container {
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .dashboard-shell {
+  height: 100% !important;
+  max-height: 100dvh;
+  min-height: 0 !important;
+  flex: 1 1 0% !important;
+  overflow: hidden;
+  padding-bottom: 0.5rem !important;
+}
+
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .dash-row-main {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+}
+
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .dash-panel-a {
+  flex: 44 44 0% !important;
+  min-height: 0 !important;
+}
+
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .dash-panel-b {
+  flex: 56 56 0% !important;
+  min-height: 0 !important;
+}
+
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .dash-panel-b .dash-alarm-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  max-height: none;
+}
+
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .dash-panel-c {
+  flex: 60 60 0% !important;
+  min-height: 0 !important;
+}
+
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .dash-panel-c .cq-area-matrix {
+  flex: 1 1 0%;
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .dash-panel-d {
+  flex: 40 40 0% !important;
+  min-height: 0 !important;
+}
+
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .dashboard-container {
   height: 100%;
   overflow: hidden;
   padding: 0.5rem;
 }
 
-:fullscreen .dashboard-row-2,
-:-webkit-full-screen .dashboard-row-2,
-.full-tv-mode .dashboard-row-2 {
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .dashboard-row-2 {
   flex: 17 17 0%;
   min-height: 0;
 }
 
-:fullscreen .dashboard-row-3,
-:-webkit-full-screen .dashboard-row-3,
-.full-tv-mode .dashboard-row-3 {
+:is(:fullscreen, :-webkit-full-screen, .full-tv-mode) .dashboard-row-3 {
   flex: 8 8 0%;
   min-height: 0;
 }

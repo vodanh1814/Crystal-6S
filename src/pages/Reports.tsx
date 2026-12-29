@@ -536,10 +536,10 @@ export const Reports: React.FC = () => {
           {isAdmin && tab === 'monthly' && (
             <button
               onClick={openHistoricalModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold shadow-2xs transition-colors cursor-pointer"
+              className="pill-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold shadow-2xs transition-colors cursor-pointer"
               title={t('import_excel_tooltip')}
             >
-              <Upload className="w-3.5 h-3.5" />
+              <Upload className="w-3.5 h-3.5 shrink-0" />
               <span>{t('import_historical_scores')}</span>
             </button>
           )}
@@ -548,12 +548,12 @@ export const Reports: React.FC = () => {
           <button
             onClick={handleExport}
             disabled={exporting || loading}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+            className="pill-nowrap inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
           >
             {exporting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             ) : (
-              <FileSpreadsheet className="w-4 h-4" />
+              <FileSpreadsheet className="w-4 h-4 shrink-0" />
             )}
             <span>{t('export_excel')}</span>
           </button>
@@ -615,14 +615,14 @@ export const Reports: React.FC = () => {
               />
             </label>
 
-            <div className="flex items-center gap-1.5 text-[11px] font-mono-kpi font-bold">
-              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
+            <div className="flex items-center gap-1.5 text-[11px] font-mono-kpi font-bold flex-wrap">
+              <span className="pill-nowrap px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
                 {simStats.pass} {t('sim_pass_label')}
               </span>
-              <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400">
+              <span className="pill-nowrap px-2 py-0.5 rounded bg-amber-500/15 text-amber-400">
                 {simStats.warn} {t('sim_warn_label')}
               </span>
-              <span className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-400">
+              <span className="pill-nowrap px-2 py-0.5 rounded bg-rose-500/15 text-rose-400">
                 {simStats.fail} {t('sim_fail_label')}
               </span>
             </div>

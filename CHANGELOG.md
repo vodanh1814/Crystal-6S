@@ -7,6 +7,23 @@ Mọi thay đổi quan trọng của hệ thống **Crystal 5S Audit** đều đ
 
 ---
 
+## [2.16.2] - 2026-12-29
+
+### Fixed
+- **Gỡ bỏ khóa `overflow-y: hidden` và ép chiều cao cố định ngoài chế độ Full TV (`src/index.css`, `src/pages/Dashboard.tsx`)**:
+  - Cho phép `.theme-tv-canvas` cuộn dọc mượt (`overflow-y: auto; scrollbar-gutter: stable`) và trả lại chiều cao tự nhiên cho các panel Dashboard trên trình duyệt thường; giữ khóa 1 khung hình `100dvh` chỉ bên trong `:fullscreen`, `:-webkit-full-screen`, `.full-tv-mode`, khắc phục triệt để lỗi chữ rơi rớt, vỡ pill hoặc đè lên nhau trên laptop `1366×768` và Windows DPI Scaling `125%` (`1536×740`) / `150%` (`1280×600`).
+- **Chống gãy dòng, tràn chữ và cắt SVG trên toàn hệ thống (`Layout.tsx`, `Dashboard.tsx`, `AreaTrendModal.tsx`, `ScoreBadge.tsx`, `StatusBadge.tsx`, `Modal.tsx`, `FindingsList.tsx`, `AuditDetail.tsx`, `AuditsList.tsx`, `Reports.tsx`, `AdminAreas.tsx`, `AdminUsers.tsx`)**:
+  - Đổi Header `Layout.tsx` sang `min-h-11 2xl:min-h-12 py-1`, ẩn badge dài dưới `2xl` và gắn `whitespace-nowrap shrink-0` cho toàn bộ nút/badge.
+  - Bọc `flex-wrap justify-center gap-1` + `pill-nowrap` cho 3 pill ngưỡng dưới Hero Gauge (`≥95% Đạt`, `90–95%`, `<90%`); mở rộng `viewBox` cho Hero Gauge (`0 0 188 108`) và 5S Radar (`0 0 240 208`, đẩy nhãn `S1` lên `1.34`).
+  - Cố định `min-h-[180px]` cho vùng biểu đồ xu hướng 12 tuần (`AreaChart`), dùng `aspect-[4/3]` cho khung ảnh Before/After Kanban `/findings`, `auto-fit` cho stepper ngoại quan `BOD / Customer / IE Audit` và `max-h-[90dvh]` / `max-h-[92dvh]` cho `Modal` / `AreaTrendModal`.
+
+### Changed
+- **Nâng cấp hệ thống bố cục `@container` queries & Typography linh hoạt (`index.html`, `src/index.css`, `worker/lib/ui_layout_integrity.test.ts`)**:
+  - Khai báo `@container` (`workspace`, `kpi-card`, `radar-panel`, `area-grid`, `area-card`, `modal-card`) tự động điều chỉnh số cột theo chiều rộng thực tế khi đóng/mở Sidebar `224px` (tự ẩn mini sparkline khi thẻ khu vực hẹp, chuyển đổi Kanban `/findings` và Split-Screen Inspector `/audits/:id`).
+  - Bổ sung `<meta name="text-scale" content="scale" />` trong `index.html`, hệ thống cỡ chữ co giãn `clamp(..., cqi, ...)` đạt chuẩn WCAG 1.4.4 (`max <= 2.5 * min`) và mở rộng kiểm thử bảo vệ bố cục tại `worker/lib/ui_layout_integrity.test.ts` (80/80 tests passed).
+
+---
+
 ## [2.16.1] - 2026-12-17
 
 ### Fixed

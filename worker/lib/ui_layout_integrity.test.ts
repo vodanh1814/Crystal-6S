@@ -28,6 +28,20 @@ test('CSS architecture provides 3-layer Sample A tokens, Bento surface utilities
   assert.match(css, /\.theme-tv-canvas/);
   assert.match(css, /\.full-tv-mode/);
   assert.match(css, /@media\s*\(min-width:\s*1024px\)\s*and\s*\(max-height:\s*840px\)/);
+
+  // Fluid @container queries & clamp(... cqi ...) typography
+  const html = readProjectFile('index.html');
+  assert.match(html, /name="text-scale"\s+content="scale"/);
+  assert.match(css, /@container\s+workspace\b/);
+  assert.match(css, /@container\s+area-grid\b/);
+  assert.match(css, /@container\s+area-card\b/);
+  assert.match(css, /clamp\([^)]*cqi[^)]*\)/);
+
+  // Normal desktop canvas must NOT lock overflow-y: hidden outside fullscreen / Full TV mode
+  assert.doesNotMatch(
+    css,
+    /@media\s*\(min-width:\s*1280px\)\s*and\s*\(min-height:\s*500px\)\s*\{[^}]*\.theme-tv-canvas\s*\{[^}]*overflow-y:\s*hidden/
+  );
 });
 
 test('Layout shell expands inner screens full-width and keeps sidebar scroll + footer shrink-0 safe', () => {

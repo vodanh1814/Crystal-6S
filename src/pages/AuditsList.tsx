@@ -200,20 +200,20 @@ export const AuditsList: React.FC = () => {
           {t('noData')}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-4">
           {audits.map((audit) => (
             <Link
               key={audit.id}
               to={`/audits/${audit.id}`}
-              className="bg-white rounded-2xl border border-slate-200 hover:border-blue-400 p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between gap-4 group"
+              className="bg-white rounded-2xl border border-slate-200 hover:border-blue-400 p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between gap-4 group min-w-0"
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base font-black text-slate-900 group-hover:text-blue-600 transition-colors">
+              <div className="space-y-3 min-w-0">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-base font-black text-slate-900 group-hover:text-blue-600 transition-colors whitespace-nowrap">
                       {audit.iso_year}-W{audit.iso_week < 10 ? `0${audit.iso_week}` : audit.iso_week}
                     </span>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                    <span className="pill-nowrap text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                       {formatMonthYear(audit.month)}
                     </span>
                   </div>

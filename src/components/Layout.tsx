@@ -495,13 +495,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       <div className="flex-1 h-full flex flex-col min-w-0 overflow-hidden">
         {/* TOP COMMAND HEADER BAR */}
         <header
-          className={`h-11 2xl:h-12 shrink-0 px-3 md:px-4 flex items-center justify-between gap-2 z-20 select-none ${headerBgCls}`}
+          className={`min-h-11 2xl:min-h-12 py-1 shrink-0 px-3 md:px-4 flex items-center justify-between gap-2 z-20 select-none ${headerBgCls}`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
             {/* Mobile hamburger */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className={`md:hidden p-1.5 rounded-lg transition ${
+              className={`md:hidden p-1.5 rounded-lg transition shrink-0 ${
                 isLightChrome
                   ? 'text-slate-600 hover:bg-slate-100'
                   : 'text-slate-300 hover:bg-slate-800'
@@ -514,7 +514,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             {/* Desktop cycle sidebar button */}
             <button
               onClick={cycleSidebar}
-              className={`hidden md:flex px-2.5 py-1 rounded-lg border text-xs font-semibold items-center gap-1.5 cursor-pointer shrink-0 transition ${headerBtnCls}`}
+              className={`hidden md:flex px-2.5 py-1 rounded-lg border text-xs font-semibold items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap transition ${headerBtnCls}`}
               title={sidebarBtnText}
             >
               <Menu className={`w-3.5 h-3.5 ${accentIconTextCls}`} />
@@ -522,7 +522,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </button>
 
             {/* Title / Banner */}
-            <div className="flex items-center gap-1.5 sm:gap-2 truncate">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
               {companyLogo && !logoBroken && (
                 <img
                   src={companyLogo}
@@ -532,7 +532,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 />
               )}
               <span
-                className={`font-black text-xs sm:text-sm tracking-tight truncate max-w-[145px] sm:max-w-[280px] md:max-w-[380px] xl:max-w-none ${
+                className={`font-black text-xs sm:text-sm tracking-tight truncate min-w-0 ${
                   isLightChrome ? 'text-slate-900' : 'text-white'
                 }`}
               >
@@ -540,12 +540,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 {companyName}
               </span>
               <span
-                className={`hidden xl:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${versionPillCls}`}
+                className={`hidden 2xl:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap shrink-0 ${versionPillCls}`}
               >
                 Bento Telemetry 2.0 (Glass Adaptive)
               </span>
               <span
-                className={`hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold shrink-0 ${versionPillCls}`}
+                className={`hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold whitespace-nowrap shrink-0 ${versionPillCls}`}
               >
                 v{APP_VERSION}
               </span>
@@ -558,7 +558,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <button
                 type="button"
                 onClick={() => setPreviewTheme(null)}
-                className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-500 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition"
+                className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-500 font-bold text-[11px] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition"
                 title={t('theme_exit_preview_btn')}
               >
                 <Eye className="w-3.5 h-3.5 shrink-0" />
@@ -573,10 +573,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             {isAdmin && availableUpdateVer && (
               <Link
                 to="/admin/targets"
-                className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1 shadow-sm shadow-amber-500/30 animate-pulse transition"
+                className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1 shadow-sm shadow-amber-500/30 animate-pulse whitespace-nowrap shrink-0 transition"
                 title={t('new_version_found_msg', { v: availableUpdateVer })}
               >
-                <ArrowUpCircle className="w-3.5 h-3.5" />
+                <ArrowUpCircle className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">
                   {t('update_available_badge', { v: availableUpdateVer })}
                 </span>
@@ -585,13 +585,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
             {/* Live Clock Indicator */}
             <div
-              className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono ${
+              className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono whitespace-nowrap shrink-0 ${
                 isLightChrome
                   ? 'bg-slate-100/90 border-slate-200 text-slate-700'
                   : 'bg-[#070b14] border-white/10 text-slate-200'
               }`}
             >
-              <span className="relative flex h-2 w-2">
+              <span className="relative flex h-2 w-2 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
@@ -604,7 +604,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <button
               type="button"
               onClick={() => toggleColorMode(resolvedMode)}
-              className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${headerBtnCls}`}
+              className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition ${headerBtnCls}`}
               title={
                 resolvedMode === 'dark'
                   ? t('color_mode_switch_light')
@@ -629,10 +629,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             {/* Dedicated Full TV Button - Hidden on mobile screens */}
             <button
               onClick={toggleFullTV}
-              className={`hidden sm:flex px-2.5 py-1 rounded-lg font-bold text-xs items-center gap-1 cursor-pointer transition ${fullTvBtnCls}`}
+              className={`hidden sm:flex px-2.5 py-1 rounded-lg font-bold text-xs items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition ${fullTvBtnCls}`}
               title={t('full_tv_mode')}
             >
-              <Tv className="w-3.5 h-3.5" />
+              <Tv className="w-3.5 h-3.5 shrink-0" />
               <span>{isFullscreen ? t('exit_full_tv') : t('full_tv_mode')}</span>
             </button>
 
@@ -642,7 +642,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             {/* Language Switcher */}
             <button
               onClick={toggleLanguage}
-              className={`px-2 py-1 rounded-lg border text-xs font-bold cursor-pointer transition ${headerBtnCls}`}
+              className={`px-2 py-1 rounded-lg border text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition ${headerBtnCls}`}
             >
               {lang.toUpperCase()}
             </button>
@@ -650,7 +650,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             {/* About App / Copyright Button (hidden on xs phone since it is inside mobile drawer) */}
             <button
               onClick={() => setAboutOpen(true)}
-              className={`hidden sm:flex p-1.5 rounded-lg transition min-w-[32px] min-h-[32px] items-center justify-center cursor-pointer ${
+              className={`hidden sm:flex p-1.5 rounded-lg transition min-w-[32px] min-h-[32px] items-center justify-center cursor-pointer shrink-0 ${
                 isLightChrome
                   ? 'text-slate-500 hover:text-sky-600 hover:bg-slate-100'
                   : 'text-slate-400 hover:text-sky-400 hover:bg-slate-800'
@@ -663,7 +663,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             {/* Profile / Login icon in top-right header */}
             <Link
               to={user ? '/profile' : '/login'}
-              className={`p-1.5 rounded-lg transition flex items-center gap-1.5 ${
+              className={`p-1.5 rounded-lg transition flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 user
                   ? `${accentIconTextCls} ${
                       isLightChrome ? 'hover:bg-slate-100' : 'hover:text-white hover:bg-slate-800'
@@ -672,7 +672,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               }`}
               title={user ? `${user.full_name} (${t('profile')})` : t('login')}
             >
-              <UserIcon className="w-4 h-4" />
+              <UserIcon className="w-4 h-4 shrink-0" />
               {!user && <span className="hidden sm:inline">{t('login')}</span>}
             </Link>
           </div>
@@ -791,12 +791,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
         {/* Main Workspace */}
         {isDashboard ? (
-          <main className="theme-tv-canvas flex-1 min-h-0 h-full flex flex-col overflow-y-auto pb-20 md:pb-0">
+          <main className="theme-tv-canvas w-full flex-1 min-h-0 h-full flex flex-col overflow-y-auto pb-20 md:pb-0">
             {children}
           </main>
         ) : (
           <main
-            className={`theme-workspace flex-1 min-h-0 flex flex-col overflow-y-auto pb-20 md:pb-0 ${
+            className={`theme-workspace w-full flex-1 min-h-0 flex flex-col overflow-y-auto pb-20 md:pb-0 ${
               resolvedMode === 'dark' ? 'text-slate-100' : 'text-slate-900'
             }`}
           >

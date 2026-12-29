@@ -494,7 +494,7 @@ export const FindingsList: React.FC = () => {
         </div>
       ) : viewMode === 'gallery' ? (
         /* VIEW 2: PHOTO GALLERY VIEW (BEFORE & AFTER SIDE-BY-SIDE CARDS) */
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 sm:gap-5">
           {findings.map((finding) => {
             const allPhotos = finding.photos || [];
             const beforePhotos = allPhotos.filter((p) => p.kind === 'before');
@@ -659,8 +659,8 @@ export const FindingsList: React.FC = () => {
 
           return (
             <div className="space-y-3 flex-1 min-h-0 flex flex-col">
-              {/* Mobile Kanban Column Switcher (< 1024px) */}
-              <div className="lg:hidden grid grid-cols-3 gap-1.5 p-1 rounded-2xl surface-card">
+              {/* Mobile Kanban Column Switcher (container-aware < 920px) */}
+              <div className="cq-kanban-tabs lg:hidden grid grid-cols-3 gap-1.5 p-1 rounded-2xl surface-card">
                 {kanbanCols.map((col) => {
                   const active = mobileKanbanTab === col.key;
                   return (
@@ -668,7 +668,7 @@ export const FindingsList: React.FC = () => {
                       key={col.key}
                       type="button"
                       onClick={() => setMobileKanbanTab(col.key)}
-                      className={`px-2 py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      className={`px-2 py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap min-w-0 ${
                         active
                           ? 'bg-sky-500 text-slate-950 shadow-xs'
                           : 'text-[var(--app-text-muted)]'
@@ -676,17 +676,18 @@ export const FindingsList: React.FC = () => {
                     >
                       <span className={`w-2 h-2 rounded-full shrink-0 ${col.dotCls}`} />
                       <span className="truncate">{col.title}</span>
-                      <span className="font-mono-kpi text-[10px]">({col.items.length})</span>
+                      <span className="font-mono-kpi text-[10px] shrink-0">({col.items.length})</span>
                     </button>
                   );
                 })}
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start flex-1 min-h-0">
+              <div className="cq-kanban-grid grid grid-cols-1 lg:grid-cols-3 gap-4 items-start flex-1 min-h-0">
                 {kanbanCols.map((col) => (
                   <div
                     key={col.key}
-                    className={`surface-card overflow-hidden flex-col ${col.borderAccent} ${
+                    data-mobile-hidden={col.key !== mobileKanbanTab ? 'true' : 'false'}
+                    className={`cq-kanban-col min-w-0 surface-card overflow-hidden flex-col ${col.borderAccent} ${
                       col.key !== mobileKanbanTab ? 'hidden lg:flex' : 'flex'
                     }`}
                   >
@@ -738,7 +739,7 @@ export const FindingsList: React.FC = () => {
                             )}
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="text-[11px] font-black font-mono-kpi text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">
+                            <span className="pill-nowrap text-[11px] font-black font-mono-kpi text-rose-400 bg-rose-500/15 px-1.5 py-0.5 rounded">
                               -{finding.applied_penalty}{t('pts_unit')}
                             </span>
                             <StatusBadge status={finding.status} type="finding" />
@@ -760,7 +761,7 @@ export const FindingsList: React.FC = () => {
 
                         {/* 2-Column Visual Comparison: BEFORE (2K) vs AFTER REMEDIATION */}
                         <div className="grid grid-cols-2 gap-1.5">
-                          <div className="relative h-24 rounded-lg overflow-hidden border border-[var(--app-border)] surface-muted">
+                          <div className="relative aspect-[4/3] min-h-[5.5rem] rounded-lg overflow-hidden border border-[var(--app-border)] surface-muted">
                             {beforePhotos.length > 0 ? (
                               <button
                                 type="button"
@@ -774,7 +775,7 @@ export const FindingsList: React.FC = () => {
                                   className="w-full h-full object-cover group-hover/thumb:scale-105 transition"
                                   loading="lazy"
                                 />
-                                <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-rose-600/90 text-white text-[9px] font-black uppercase tracking-wider">
+                                <span className="whitespace-nowrap absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-rose-600/90 text-white text-[9px] font-black uppercase tracking-wider">
                                   {lang === 'en' ? 'BEFORE (2K)' : 'TRƯỚC (2K)'}
                                 </span>
                                 <div className="absolute inset-0 bg-black/25 opacity-0 group-hover/thumb:opacity-100 transition flex items-center justify-center text-white">
@@ -789,7 +790,7 @@ export const FindingsList: React.FC = () => {
                             )}
                           </div>
 
-                          <div className="relative h-24 rounded-lg overflow-hidden border border-[var(--app-border)] surface-muted">
+                          <div className="relative aspect-[4/3] min-h-[5.5rem] rounded-lg overflow-hidden border border-[var(--app-border)] surface-muted">
                             {afterPhotos.length > 0 ? (
                               <button
                                 type="button"
@@ -803,11 +804,11 @@ export const FindingsList: React.FC = () => {
                                   className="w-full h-full object-cover group-hover/thumb:scale-105 transition"
                                   loading="lazy"
                                 />
-                                <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-emerald-600/90 text-white text-[9px] font-black uppercase tracking-wider">
+                                <span className="whitespace-nowrap absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-emerald-600/90 text-white text-[9px] font-black uppercase tracking-wider">
                                   {lang === 'en' ? 'AFTER FIX' : 'SAU KHẮC PHỤC'}
                                 </span>
                                 {resolveDisplayPhotoDate(afterPhotos[0].photo_date, afterPhotos[0].created_at) && (
-                                  <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-slate-950/75 text-emerald-300 text-[9px] font-mono">
+                                  <span className="whitespace-nowrap absolute top-1 right-1 px-1.5 py-0.5 rounded bg-slate-950/75 text-emerald-300 text-[9px] font-mono">
                                     {resolveDisplayPhotoDate(afterPhotos[0].photo_date, afterPhotos[0].created_at)}
                                   </span>
                                 )}

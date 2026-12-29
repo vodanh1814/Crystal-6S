@@ -213,11 +213,11 @@ export const AdminUsers: React.FC = () => {
 
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-4 font-black text-slate-900">{u.username}</td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-800">{u.full_name}</td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 font-black text-slate-900 whitespace-nowrap">{u.username}</td>
+                      <td className="py-3.5 px-4 font-semibold text-slate-800 min-w-[140px]">{u.full_name}</td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
-                          className={`text-xs font-bold px-2 py-0.5 rounded ${
+                          className={`pill-nowrap text-xs font-bold px-2 py-0.5 rounded ${
                             u.active === 1
                               ? 'bg-emerald-100 text-emerald-800'
                               : 'bg-slate-100 text-slate-500'
@@ -226,8 +226,8 @@ export const AdminUsers: React.FC = () => {
                           {u.active === 1 ? t('active') : t('inactive')}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4">
-                        <span className={`text-xs font-black px-2.5 py-1 rounded-lg border ${roleBadgeCls}`}>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className={`pill-nowrap text-xs font-black px-2.5 py-1 rounded-lg border ${roleBadgeCls}`}>
                           {roleLabel}
                         </span>
                       </td>

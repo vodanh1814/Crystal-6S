@@ -152,10 +152,10 @@ function renderHeroGauge(
   const normalized = numeric !== null ? Math.max(0, Math.min(1, (numeric - minVal) / (100 - minVal))) : 0;
   const targetRatio = Math.max(0, Math.min(1, (target - minVal) / (100 - minVal)));
 
-  // Semicircle path radius = 64 centered at (90, 82), circumference = pi * 64 = 201.06
+  // Semicircle path radius = 64 centered at (94, 84), circumference = pi * 64 = 201.06
   const radius = 64;
-  const cx = 90;
-  const cy = 82;
+  const cx = 94;
+  const cy = 84;
   const halfCirc = Math.PI * radius;
   const dashOffset = halfCirc * (1 - normalized);
 
@@ -164,10 +164,12 @@ function renderHeroGauge(
   const ty1 = cy - (radius - 6) * Math.sin(targetAngle);
   const tx2 = cx + (radius + 6) * Math.cos(targetAngle);
   const ty2 = cy - (radius + 6) * Math.sin(targetAngle);
+  const formattedScoreText = numeric !== null ? formatScore(numeric, lang) : '—';
+  const scoreFontSize = formattedScoreText.length >= 6 ? '21.5' : '23.5';
 
   return (
-    <div className="flex flex-col items-center justify-center relative select-none">
-      <svg viewBox="0 0 180 102" className="w-full max-w-[205px] overflow-visible">
+    <div className="flex flex-col items-center justify-center relative select-none w-full">
+      <svg viewBox="0 0 188 108" className="w-full max-w-[210px] overflow-visible">
         <defs>
           <linearGradient id="heroGaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor={strokeColor} stopOpacity="0.72" />
@@ -211,9 +213,9 @@ function renderHeroGauge(
           textAnchor="middle"
           className="font-mono-kpi font-black"
           fill={isLight ? '#0f172a' : '#f8fafc'}
-          fontSize="24"
+          fontSize={scoreFontSize}
         >
-          {numeric !== null ? formatScore(numeric, lang) : '—'}
+          {formattedScoreText}
         </text>
         <text
           x={cx}
@@ -271,9 +273,9 @@ function render5SRadar(
     return Math.max(45, Math.min(100, Math.round(100 - (p / maxPenalty) * 45)));
   });
 
-  const cx = 110;
-  const cy = 94;
-  const maxR = 64;
+  const cx = 120;
+  const cy = 104;
+  const maxR = 62;
   const rings = [1, 0.78, 0.56];
 
   const getPoint = (idx: number, ratio: number) => {
@@ -296,7 +298,7 @@ function render5SRadar(
   const accent = isLight ? '#0284c7' : '#38bdf8';
 
   return (
-    <svg viewBox="0 0 220 186" className="w-full max-w-[215px] mx-auto select-none">
+    <svg viewBox="0 0 240 208" className="w-full max-w-[220px] mx-auto select-none overflow-visible">
       {rings.map((r, idx) => {
         const pts = labels
           .map((_, i) => {
@@ -339,7 +341,7 @@ function render5SRadar(
       {labels.map((l, i) => {
         const ratio = 0.28 + ((scores[i] - 40) / 60) * 0.72;
         const pt = getPoint(i, ratio);
-        const lbl = getPoint(i, 1.23);
+        const lbl = getPoint(i, i === 0 ? 1.34 : 1.27);
         const pen = byGroup.get(l.group)?.penalty || 0;
         return (
           <g key={l.code}>
@@ -384,7 +386,7 @@ function renderMiniSparkline(
 
   if (valid.length < 2) {
     return (
-      <svg viewBox="0 0 72 24" className="w-[62px] h-[20px] opacity-40 shrink-0">
+      <svg viewBox="0 0 72 24" className="w-[56px] h-[18px] max-w-full opacity-40 shrink-0">
         <line
           x1="4"
           y1="12"
@@ -554,17 +556,17 @@ export const Dashboard: React.FC = () => {
   const availableMonths: string[] = month_info.available_months || [];
 
   return (
-    <div className="dash-compact-shell w-full h-auto xl:h-full xl:min-h-0 flex flex-col gap-2.5 lg:gap-3 p-2.5 sm:p-3 lg:p-3.5 pb-6 xl:pb-3.5 overflow-x-hidden">
+    <div className="dash-compact-shell dashboard-shell w-full h-auto flex flex-col gap-2.5 lg:gap-3 p-2.5 sm:p-3 lg:p-3.5 pb-6 xl:pb-4 overflow-x-hidden">
       {/* ── ROW 1: 5-CARD KPI TELEMETRY BENTO STRIP ───────────────────────────────────────── */}
-      <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 lg:gap-2.5 shrink-0">
+      <section className="cq-kpi-strip grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 lg:gap-2.5 shrink-0">
         {/* KPI 1: Plant Weekly Score */}
-        <div className="surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate">
+        <div className="cq-kpi-card min-w-0 surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="fluid-kpi-label font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate min-w-0">
               {t('dash_kpi_weekly_score')}
             </span>
             <span
-              className="px-1.5 py-0.5 rounded text-[10px] font-mono-kpi font-bold border"
+              className="pill-nowrap px-1.5 py-0.5 rounded text-[10px] font-mono-kpi font-bold border"
               style={{
                 backgroundColor: 'var(--app-accent-soft)',
                 color: 'var(--app-accent)',
@@ -574,15 +576,15 @@ export const Dashboard: React.FC = () => {
               {kpi.latest_completed_week || `W${String(current_week.iso_week || '').padStart(2, '0')}`}
             </span>
           </div>
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-baseline justify-between gap-2 flex-wrap">
             <span
-              className="text-xl sm:text-2xl font-black font-mono-kpi leading-none"
+              className="fluid-kpi-value font-black font-mono-kpi leading-none whitespace-nowrap"
               style={{ color: getStatusColorVar(plantWeekTier) }}
             >
               {formatScore(plantWeekScore, lang)}
             </span>
             <span
-              className={`text-[11px] font-mono-kpi font-bold ${
+              className={`pill-nowrap text-[11px] font-mono-kpi font-bold ${
                 kpi.weekly_delta >= 0 ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
@@ -595,12 +597,12 @@ export const Dashboard: React.FC = () => {
         </div>
 
         {/* KPI 2: Plant Monthly Average + Month Switcher */}
-        <div className="surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate">
+        <div className="cq-kpi-card min-w-0 surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5">
+          <div className="flex items-center justify-between gap-1 min-w-0">
+            <span className="fluid-kpi-label font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate min-w-0">
               {t('dash_kpi_monthly_avg')}
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <Calendar className="w-3 h-3 text-[var(--app-accent)] shrink-0" />
               <select
                 value={selectedMonthParam || month_info.display_month || ''}
@@ -622,14 +624,14 @@ export const Dashboard: React.FC = () => {
               </select>
             </div>
           </div>
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-baseline justify-between gap-2 flex-wrap">
             <span
-              className="text-xl sm:text-2xl font-black font-mono-kpi leading-none"
+              className="fluid-kpi-value font-black font-mono-kpi leading-none whitespace-nowrap"
               style={{ color: getStatusColorVar(plantMonthTier) }}
             >
               {formatScore(kpi.monthly_avg_overall, lang)}
             </span>
-            <span className="text-[10px] font-semibold text-[var(--app-text-muted)] truncate">
+            <span className="pill-nowrap text-[10px] font-semibold text-[var(--app-text-muted)] truncate">
               {month_info.is_fallback
                 ? lang === 'en'
                   ? 'Latest Completed'
@@ -641,23 +643,23 @@ export const Dashboard: React.FC = () => {
         </div>
 
         {/* KPI 3: Areas Passing Compliance */}
-        <div className="surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate">
+        <div className="cq-kpi-card min-w-0 surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="fluid-kpi-label font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate min-w-0">
               {t('dash_kpi_passing_areas')}
             </span>
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xl sm:text-2xl font-black font-mono-kpi leading-none text-emerald-400">
+          <div className="flex items-baseline justify-between gap-2 flex-wrap">
+            <span className="fluid-kpi-value font-black font-mono-kpi leading-none text-emerald-400 whitespace-nowrap">
               {kpi.passed_areas_count || 0}
               <span className="text-xs font-bold text-[var(--app-text-muted)]">/{totalAreasCount}</span>
             </span>
-            <div className="flex items-center gap-1 text-[10px] font-mono-kpi font-bold">
-              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">
+            <div className="flex items-center gap-1 text-[10px] font-mono-kpi font-bold shrink-0">
+              <span className="pill-nowrap px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">
                 {kpi.warning_areas_count || 0}W
               </span>
-              <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400">
+              <span className="pill-nowrap px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400">
                 {kpi.failing_areas_count || 0}F
               </span>
             </div>
@@ -668,51 +670,51 @@ export const Dashboard: React.FC = () => {
         {/* KPI 4: Open & Escalated Findings */}
         <Link
           to="/findings?status=open"
-          className="surface-card surface-card-interactive dash-compact-kpi p-3 flex flex-col justify-between gap-1.5"
+          className="cq-kpi-card min-w-0 surface-card surface-card-interactive dash-compact-kpi p-3 flex flex-col justify-between gap-1.5"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="fluid-kpi-label font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate min-w-0">
               {t('dash_kpi_open_findings')}
             </span>
             <ArrowUpRight className="w-3.5 h-3.5 text-[var(--app-accent)] shrink-0" />
           </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xl sm:text-2xl font-black font-mono-kpi leading-none">
+          <div className="flex items-baseline justify-between gap-2 flex-wrap">
+            <span className="fluid-kpi-value font-black font-mono-kpi leading-none whitespace-nowrap">
               {counts.open || 0}
               <span className="text-[11px] font-semibold text-[var(--app-text-muted)] ml-1">
                 {lang === 'en' ? 'open' : 'mở'}
               </span>
             </span>
-            <span className="text-[10px] font-mono-kpi font-bold text-amber-400">
+            <span className="pill-nowrap text-[10px] font-mono-kpi font-bold text-amber-400">
               {counts.waiting_verify || 0} {lang === 'en' ? 'verify' : 'chờ duyệt'}
             </span>
           </div>
-          <div className="flex items-center justify-between text-[10px] font-mono-kpi pt-0.5 border-t border-[var(--app-border)]">
-            <span className="text-rose-400 font-bold">
+          <div className="flex items-center justify-between gap-1 flex-wrap text-[10px] font-mono-kpi pt-0.5 border-t border-[var(--app-border)]">
+            <span className="pill-nowrap text-rose-400 font-bold">
               {counts.overdue || 0} {lang === 'en' ? 'overdue' : 'quá hạn'}
             </span>
-            <span className="text-purple-400 font-bold">
+            <span className="pill-nowrap text-purple-400 font-bold">
               {counts.not_improved || 0} {lang === 'en' ? 'repeat' : 'lặp lại'}
             </span>
           </div>
         </Link>
 
         {/* KPI 5: On-Time Fix Rate */}
-        <div className="surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5 col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate">
+        <div className="cq-kpi-card cq-kpi-span-mobile min-w-0 surface-card dash-compact-kpi p-3 flex flex-col justify-between gap-1.5 col-span-2 sm:col-span-1">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="fluid-kpi-label font-bold uppercase tracking-wider text-[var(--app-text-muted)] truncate min-w-0">
               {t('dash_kpi_on_time_rate')}
             </span>
             <Clock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
           </div>
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-baseline justify-between gap-2 flex-wrap">
             <span
-              className="text-xl sm:text-2xl font-black font-mono-kpi leading-none"
+              className="fluid-kpi-value font-black font-mono-kpi leading-none whitespace-nowrap"
               style={{ color: getStatusColorVar(getStatus(onTimePct, 90, 75)) }}
             >
               {onTimePct !== null ? formatScore(onTimePct, lang) : '—'}
             </span>
-            <span className="text-[10px] font-mono-kpi text-[var(--app-text-muted)]">
+            <span className="pill-nowrap text-[10px] font-mono-kpi text-[var(--app-text-muted)]">
               {t('dash_avg_fix_short')}{' '}
               <strong className="text-[var(--app-text)]">
                 {remediation.avg_remediation_days !== null && remediation.avg_remediation_days !== undefined
@@ -726,12 +728,12 @@ export const Dashboard: React.FC = () => {
       </section>
 
       {/* ── ROW 2: ASYMMETRIC 12-COLUMN BENTO TELEMETRY WORKSPACE ───────────────────────────── */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 lg:gap-3 xl:flex-1 xl:min-h-0">
+      <section className="cq-bento-main dash-row-main grid grid-cols-1 xl:grid-cols-12 gap-2.5 lg:gap-3">
         {/* LEFT RAIL (4 Cols): Hero Plant Gauge + 5S Radar + 7-Day SLA Countdown Alarms */}
-        <div className="xl:col-span-4 flex flex-col gap-2.5 lg:gap-3 xl:min-h-0">
+        <div className="cq-bento-left xl:col-span-4 flex flex-col gap-2.5 lg:gap-3 min-w-0">
           {/* Panel A: Hero Semi-Circular Gauge + 5S Pillar Radar */}
-          <div className="surface-card dash-compact-panel p-3 lg:p-3.5 flex flex-col justify-between gap-2 xl:flex-[44] min-h-0">
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--app-border)] pb-1.5">
+          <div className="cq-radar-panel dash-panel-a surface-card dash-compact-panel p-3 lg:p-3.5 flex flex-col justify-between gap-2 min-w-0">
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--app-border)] pb-1.5 min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
                 <ShieldAlert className="w-4 h-4 text-[var(--app-accent)] shrink-0" />
                 <h2 className="text-xs font-black uppercase tracking-wider truncate">
@@ -741,39 +743,39 @@ export const Dashboard: React.FC = () => {
               {lastUpdatedAt && (
                 <button
                   onClick={() => fetchDashboard(true)}
-                  className="inline-flex items-center gap-1 text-[10px] font-mono-kpi text-[var(--app-text-muted)] hover:text-[var(--app-accent)] cursor-pointer shrink-0"
+                  className="pill-nowrap inline-flex items-center gap-1 text-[10px] font-mono-kpi text-[var(--app-text-muted)] hover:text-[var(--app-accent)] cursor-pointer"
                   title={t('dash_refresh_data')}
                 >
-                  <RefreshCw className="w-3 h-3" />
+                  <RefreshCw className="w-3 h-3 shrink-0" />
                   <span>{lastUpdatedAt.toTimeString().slice(0, 5)}</span>
                 </button>
               )}
             </div>
 
-            <div className="grid grid-cols-2 items-center gap-1.5 sm:gap-2 xl:flex-1 xl:min-h-0">
-              <div className="flex flex-col items-center justify-center">
+            <div className="cq-radar-grid grid grid-cols-2 items-center gap-2 min-w-0">
+              <div className="flex flex-col items-center justify-center min-w-0 w-full">
                 {renderHeroGauge(plantWeekScore, target, warningTarget, isLight, lang)}
-                <div className="flex items-center gap-1.5 text-[10px] font-mono-kpi mt-0.5">
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold">
+                <div className="flex flex-wrap items-center justify-center gap-1 text-[10px] font-mono-kpi mt-1 w-full">
+                  <span className="pill-nowrap px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold">
                     ≥{target}% {lang === 'en' ? 'Pass' : 'Đạt'}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold">
+                  <span className="pill-nowrap px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold">
                     {warningTarget}–{target}%
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 font-bold">
+                  <span className="pill-nowrap px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 font-bold">
                     &lt;{warningTarget}%
                   </span>
                 </div>
               </div>
-              <div className="flex flex-col items-center justify-center">
+              <div className="flex flex-col items-center justify-center min-w-0 w-full">
                 {render5SRadar(s_group_breakdown, isLight)}
               </div>
             </div>
           </div>
 
           {/* Panel B: 7-Day Due & Overdue Alarms */}
-          <div className="surface-card dash-compact-panel p-3 lg:p-3.5 flex flex-col xl:flex-[56] xl:min-h-0">
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--app-border)] pb-1.5 shrink-0">
+          <div className="dash-panel-b surface-card dash-compact-panel p-3 lg:p-3.5 flex flex-col min-w-0">
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--app-border)] pb-1.5 shrink-0 min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
                 <Flame className="w-4 h-4 text-rose-400 shrink-0" />
                 <h2 className="text-xs font-black uppercase tracking-wider truncate">
@@ -782,14 +784,14 @@ export const Dashboard: React.FC = () => {
               </div>
               <Link
                 to="/findings?overdue=1"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono-kpi font-bold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 shrink-0"
+                className="pill-nowrap inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono-kpi font-bold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25"
               >
                 <span>{urgent_alarms.length}</span>
-                <ArrowUpRight className="w-3 h-3" />
+                <ArrowUpRight className="w-3 h-3 shrink-0" />
               </Link>
             </div>
 
-            <div className="scroll-pane xl:flex-1 xl:min-h-0 max-h-[260px] xl:max-h-none overflow-y-auto mt-2 space-y-1.5 pr-1">
+            <div className="dash-alarm-scroll scroll-pane max-h-[260px] overflow-y-auto mt-2 space-y-1.5 pr-1">
               {urgent_alarms.length === 0 ? (
                 <div className="h-full min-h-[90px] flex flex-col items-center justify-center text-center p-4 surface-muted">
                   <CheckCircle2 className="w-6 h-6 text-emerald-400 mb-1" />
@@ -841,7 +843,7 @@ export const Dashboard: React.FC = () => {
                         </div>
                       </div>
                       <span
-                        className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-mono-kpi font-black border ${
+                        className={`pill-nowrap px-2 py-0.5 rounded-md text-[10px] font-mono-kpi font-black border ${
                           isOverdue
                             ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
                             : 'bg-amber-500/15 text-amber-300 border-amber-500/35'
@@ -866,12 +868,12 @@ export const Dashboard: React.FC = () => {
                   const pen = Number(item?.penalty || 0);
                   const cnt = Number(item?.count || 0);
                   return (
-                    <div key={g} className="surface-muted px-1.5 py-1 text-center flex flex-col items-center justify-center">
-                      <span className="text-[10px] font-black font-mono-kpi">S{g}</span>
-                      <span className={`text-[10px] font-mono-kpi font-bold ${pen > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                    <div key={g} className="surface-muted px-1 py-1 text-center flex flex-col items-center justify-center min-w-0">
+                      <span className="text-[10px] font-black font-mono-kpi whitespace-nowrap">S{g}</span>
+                      <span className={`text-[10px] font-mono-kpi font-bold whitespace-nowrap ${pen > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
                         {pen > 0 ? `-${pen}${lang === 'en' ? 'pt' : 'đ'}` : '0'}
                       </span>
-                      <span className="text-[9px] text-[var(--app-text-muted)] font-mono-kpi">
+                      <span className="text-[9px] text-[var(--app-text-muted)] font-mono-kpi whitespace-nowrap">
                         {cnt} {lang === 'en' ? 'err' : 'lỗi'}
                       </span>
                     </div>
@@ -883,15 +885,15 @@ export const Dashboard: React.FC = () => {
         </div>
 
         {/* RIGHT WORKSPACE (8 Cols): 15-Area Bento Telemetry Matrix + 12-Week Trend & Improvement */}
-        <div className="xl:col-span-8 flex flex-col gap-2.5 lg:gap-3 xl:min-h-0">
+        <div className="cq-bento-right xl:col-span-8 flex flex-col gap-2.5 lg:gap-3 min-w-0">
           {/* Panel C: Area 5S Status Overview */}
-          <div className="surface-card dash-compact-panel p-3 lg:p-3.5 flex flex-col xl:flex-[60] xl:min-h-0 cq-area-grid">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-2 mb-2 shrink-0">
+          <div className="dash-panel-c surface-card dash-compact-panel p-3 lg:p-3.5 flex flex-col xl:flex-[60] cq-area-grid min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--app-border)] pb-2 mb-2 shrink-0 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <h2 className="text-xs font-black uppercase tracking-wider truncate">
                   {t('dash_panel_area_status')}
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono-kpi font-bold bg-[var(--app-accent-soft)] text-[var(--app-accent)]">
+                <span className="pill-nowrap px-2 py-0.5 rounded-full text-[10px] font-mono-kpi font-bold bg-[var(--app-accent-soft)] text-[var(--app-accent)]">
                   {filteredAreas.length}/{current_week_status.length}
                 </span>
               </div>
@@ -911,7 +913,7 @@ export const Dashboard: React.FC = () => {
                       <button
                         key={tierKey}
                         onClick={() => setTierFilter(tierKey)}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-mono-kpi font-bold cursor-pointer transition-colors ${
+                        className={`pill-nowrap px-2 py-0.5 rounded-md text-[10px] font-mono-kpi font-bold cursor-pointer transition-colors ${
                           active
                             ? 'bg-sky-500 text-slate-950'
                             : 'text-[var(--app-text-muted)] hover:text-[var(--app-text)]'
@@ -937,13 +939,13 @@ export const Dashboard: React.FC = () => {
               </div>
             </div>
 
-            <div className="scroll-pane xl:flex-1 xl:min-h-0 xl:overflow-y-auto pr-0.5 flex flex-col">
+            <div className="scroll-pane flex-1 min-h-0 overflow-y-auto pr-0.5 flex flex-col">
               {filteredAreas.length === 0 ? (
                 <div className="h-full min-h-[140px] flex items-center justify-center text-xs text-[var(--app-text-muted)]">
                   {t('dash_no_matching_areas')}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 lg:grid-rows-3 gap-2 lg:gap-2.5 xl:flex-1 xl:h-full auto-rows-fr">
+                <div className="cq-area-matrix grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 lg:grid-rows-3 gap-2 lg:gap-2.5 auto-rows-fr">
                   {filteredAreas.map((area: any) => {
                     const displayScore =
                       area.score !== null && area.score !== undefined
@@ -961,32 +963,32 @@ export const Dashboard: React.FC = () => {
                         type="button"
                         key={area.area_id}
                         onClick={() => setSelectedTrendArea(area)}
-                        className="surface-elevated surface-card-interactive dash-compact-area cq-card p-2.5 flex flex-col justify-between gap-1.5 text-left cursor-pointer group"
+                        className="surface-elevated surface-card-interactive dash-compact-area cq-card p-2.5 flex flex-col justify-between gap-1.5 text-left cursor-pointer group min-w-0"
                       >
                         {/* Tier 1: Area Label Name + MoM Delta */}
-                        <div className="flex items-start justify-between gap-1.5 w-full">
+                        <div className="flex items-start justify-between gap-1.5 w-full min-w-0">
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <span
                                 className="w-2 h-2 rounded-full shrink-0"
                                 style={{ backgroundColor: colorVar }}
                               />
                               <span
-                                className="text-xs sm:text-[13px] font-extrabold tracking-tight truncate"
+                                className="fluid-area-title font-extrabold tracking-tight truncate min-w-0"
                                 title={area.area_name || area.area_code}
                               >
                                 {area.area_name || area.area_code}
                               </span>
                             </div>
                             {area.manager_name && (
-                              <div className="text-[10px] text-[var(--app-text-muted)] truncate mt-0.5 pl-3.5">
+                              <div className="fluid-area-meta text-[var(--app-text-muted)] truncate mt-0.5 pl-3.5">
                                 {area.manager_name}
                               </div>
                             )}
                           </div>
                           {momDelta !== null && momDelta !== undefined && (
                             <span
-                              className={`shrink-0 px-1.5 py-0.5 rounded text-[9px] font-mono-kpi font-bold ${
+                              className={`pill-nowrap px-1.5 py-0.5 rounded text-[9px] font-mono-kpi font-bold ${
                                 momDelta > 0
                                   ? 'bg-emerald-500/15 text-emerald-400'
                                   : momDelta < 0
@@ -1000,39 +1002,39 @@ export const Dashboard: React.FC = () => {
                         </div>
 
                         {/* Tier 2: Score + Mini Sparkline */}
-                        <div className="flex items-center justify-between gap-1 w-full">
-                          <div>
+                        <div className="flex items-center justify-between gap-1 w-full min-w-0">
+                          <div className="min-w-0">
                             <div
-                              className="text-lg sm:text-xl font-black font-mono-kpi leading-none"
+                              className="fluid-area-score font-black font-mono-kpi leading-none whitespace-nowrap"
                               style={{ color: colorVar }}
                             >
                               {displayScore !== null && displayScore !== undefined
                                 ? formatScore(displayScore, lang)
                                 : '—'}
                             </div>
-                            <div className="text-[9px] font-mono-kpi text-[var(--app-text-muted)] mt-0.5">
+                            <div className="fluid-area-meta font-mono-kpi text-[var(--app-text-muted)] mt-0.5 whitespace-nowrap">
                               {lang === 'en' ? 'Mo' : 'T'}:{' '}
                               <strong className="text-[var(--app-text)]">
                                 {formatScore(area.month_avg, lang)}
                               </strong>
                             </div>
                           </div>
-                          <div className="hidden sm:block shrink-0">
+                          <div className="cq-sparkline hidden sm:block shrink-0">
                             {renderMiniSparkline(area.sparkline_6 || area.trend_12_weeks, hex)}
                           </div>
                         </div>
 
                         {/* Tier 3: Bullet Bar + CAPA Open/Verify/Repeat */}
-                        <div className="space-y-1 w-full">
+                        <div className="space-y-1 w-full min-w-0">
                           {renderBulletBar(displayScore, target, warningTarget, true)}
-                          <div className="flex items-center justify-between text-[9px] font-mono-kpi text-[var(--app-text-muted)]">
-                            <span>
+                          <div className="flex items-center justify-between gap-1 fluid-area-meta font-mono-kpi text-[var(--app-text-muted)]">
+                            <span className="whitespace-nowrap">
                               O:<strong className={area.open_count > 0 ? 'text-rose-400' : ''}>{area.open_count || 0}</strong>
                             </span>
-                            <span>
+                            <span className="whitespace-nowrap">
                               V:<strong className={area.fixed_count > 0 ? 'text-amber-400' : ''}>{area.fixed_count || 0}</strong>
                             </span>
-                            <span>
+                            <span className="whitespace-nowrap">
                               R:<strong className={area.repeat_count > 0 ? 'text-purple-400' : ''}>{area.repeat_count || 0}</strong>
                             </span>
                           </div>
@@ -1046,20 +1048,20 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* Panel D: 12-Week Plant Trend AreaChart + Top Improvement Leaderboard */}
-          <div className="surface-card dash-compact-panel p-3 lg:p-4 xl:flex-[40] min-h-[205px] xl:min-h-[225px] grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-stretch">
+          <div className="dash-panel-d surface-card dash-compact-panel p-3 lg:p-4 xl:flex-[40] min-h-[215px] min-w-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-stretch">
             <div className="lg:col-span-7 xl:col-span-8 flex flex-col min-w-0 h-full">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <div className="flex items-center gap-1.5">
-                  <TrendingUp className="w-3.5 h-3.5 text-[var(--app-accent)]" />
-                  <h3 className="text-[11px] font-black uppercase tracking-wider">
+              <div className="flex items-center justify-between gap-2 mb-1 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <TrendingUp className="w-3.5 h-3.5 text-[var(--app-accent)] shrink-0" />
+                  <h3 className="text-[11px] font-black uppercase tracking-wider truncate">
                     {t('dash_panel_12w_trend')}
                   </h3>
                 </div>
-                <span className="text-[10px] font-mono-kpi text-[var(--app-text-muted)]">
+                <span className="pill-nowrap text-[10px] font-mono-kpi text-[var(--app-text-muted)]">
                   Target {target}% · Warn {warningTarget}%
                 </span>
               </div>
-              <div className="flex-1 min-h-[145px] xl:min-h-[165px] h-full w-full min-w-0">
+              <div className="flex-1 min-h-[180px] h-[185px] xl:h-full w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={trendChartData} margin={{ top: 6, right: 8, left: -24, bottom: 0 }}>
                     <defs>
@@ -1122,12 +1124,12 @@ export const Dashboard: React.FC = () => {
             </div>
 
             {/* Right: Top Improvement Leaderboard & Stagnant Watchlist */}
-            <div className="lg:col-span-5 xl:col-span-4 flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-[var(--app-border)] pt-2 lg:pt-0 lg:pl-4 gap-2 h-full min-h-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-400">
+            <div className="lg:col-span-5 xl:col-span-4 flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-[var(--app-border)] pt-2 lg:pt-0 lg:pl-4 gap-2 h-full min-h-0 min-w-0">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-400 truncate">
                   {t('dash_panel_top_improvement')}
                 </span>
-                <span className="text-[10px] font-mono-kpi text-[var(--app-text-muted)] truncate">
+                <span className="pill-nowrap text-[10px] font-mono-kpi text-[var(--app-text-muted)]">
                   {t('dash_vs_prev_month_short')}
                 </span>
               </div>
@@ -1135,7 +1137,7 @@ export const Dashboard: React.FC = () => {
                 {(improvement_analysis.top_improvers || []).slice(0, 3).map((imp: any) => (
                   <div
                     key={`imp-${imp.area_id}`}
-                    className="flex items-center justify-between gap-2 text-xs surface-muted px-2.5 py-1.5 flex-1"
+                    className="flex items-center justify-between gap-2 text-xs surface-muted px-2.5 py-1.5 flex-1 min-w-0"
                   >
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
@@ -1145,11 +1147,11 @@ export const Dashboard: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-2 shrink-0 font-mono-kpi">
                       {imp.current_score !== null && imp.current_score !== undefined && (
-                        <span className="text-[10px] text-[var(--app-text-muted)]">
+                        <span className="pill-nowrap text-[10px] text-[var(--app-text-muted)]">
                           {formatScore(imp.current_score, lang)}
                         </span>
                       )}
-                      <span className="font-black text-emerald-400">
+                      <span className="pill-nowrap font-black text-emerald-400">
                         +{imp.delta}
                       </span>
                     </div>
@@ -1158,7 +1160,7 @@ export const Dashboard: React.FC = () => {
                 {(improvement_analysis.stagnant_areas || []).slice(0, 2).map((st: any) => (
                   <div
                     key={`st-${st.area_id}`}
-                    className="flex items-center justify-between gap-2 text-xs surface-muted px-2.5 py-1.5 flex-1"
+                    className="flex items-center justify-between gap-2 text-xs surface-muted px-2.5 py-1.5 flex-1 min-w-0"
                   >
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
@@ -1168,11 +1170,11 @@ export const Dashboard: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-2 shrink-0 font-mono-kpi">
                       {st.delta !== null && st.delta !== undefined && Number(st.delta) !== 0 && (
-                        <span className="text-[10px] text-rose-400">
+                        <span className="pill-nowrap text-[10px] text-rose-400">
                           {Number(st.delta) > 0 ? `+${st.delta}` : st.delta}
                         </span>
                       )}
-                      <span className="font-black text-rose-400">
+                      <span className="pill-nowrap font-black text-rose-400">
                         {formatScore(st.current_score, lang)}
                       </span>
                     </div>

@@ -1319,25 +1319,25 @@ export const AuditDetail: React.FC = () => {
             <button
               type="button"
               onClick={() => setWorkspaceMode('split')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              className={`pill-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                 workspaceMode === 'split'
                   ? 'bg-sky-500 text-slate-950'
                   : 'text-[var(--app-text-muted)] hover:text-[var(--app-text)]'
               }`}
             >
-              <Columns2 className="w-3.5 h-3.5" />
+              <Columns2 className="w-3.5 h-3.5 shrink-0" />
               <span>{lang === 'en' ? 'Split Inspector' : 'Kiểm tra Split-Screen'}</span>
             </button>
             <button
               type="button"
               onClick={() => setWorkspaceMode('matrix')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+              className={`pill-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                 workspaceMode === 'matrix'
                   ? 'bg-sky-500 text-slate-950'
                   : 'text-[var(--app-text-muted)] hover:text-[var(--app-text)]'
               }`}
             >
-              <Table2 className="w-3.5 h-3.5" />
+              <Table2 className="w-3.5 h-3.5 shrink-0" />
               <span>{lang === 'en' ? '15-Area Matrix' : 'Bảng 15 Khu vực'}</span>
             </button>
           </div>
@@ -1363,11 +1363,11 @@ export const AuditDetail: React.FC = () => {
 
       {/* ── WORKSPACE BODY: SPLIT-SCREEN INSPECTOR OR FULL MATRIX ────────────────────────── */}
       {workspaceMode === 'split' ? (
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-0">
+        <section className="cq-audit-split grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 flex-1 min-h-0">
           {/* LEFT RAIL (4 Cols): 15-Area Switcher & Telemetry Mini Cards */}
-          <aside className="lg:col-span-4 flex flex-col min-h-0">
-            {/* Mobile Horizontal Touch Area Selector (< 1024px) */}
-            <div className="lg:hidden surface-card p-2.5 space-y-2">
+          <aside className="cq-audit-left lg:col-span-4 flex flex-col min-h-0 min-w-0">
+            {/* Mobile Horizontal Touch Area Selector (container-aware < 900px) */}
+            <div className="cq-audit-mobile-areas lg:hidden surface-card p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-black uppercase tracking-wider text-[var(--app-text-muted)]">
                   {lang === 'en' ? 'SELECT AREA' : 'CHỌN KHU VỰC'} ({filteredAreas.length})
@@ -1422,7 +1422,7 @@ export const AuditDetail: React.FC = () => {
               </div>
             </div>
 
-            <div className="surface-card p-3 hidden lg:flex flex-col gap-2.5 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-195px)]">
+            <div className="cq-audit-desktop-areas surface-card p-3 hidden lg:flex flex-col gap-2.5 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-195px)] min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xs font-black uppercase tracking-wider">
                   {lang === 'en' ? 'AREAS INSPECTOR' : 'CHỌN KHU VỰC'} ({area_scores.length})
@@ -1502,7 +1502,7 @@ export const AuditDetail: React.FC = () => {
           </aside>
 
           {/* RIGHT PANE (8 Cols): Active Area Steppers + Interactive 5S Checklist Cards */}
-          <div className="lg:col-span-8 flex flex-col gap-3 min-h-0">
+          <div className="cq-audit-right lg:col-span-8 flex flex-col gap-3 min-h-0 min-w-0">
             {activeAreaScore && (
               <>
                 {/* Active Area Command Banner & Inline BOD/CUS/IE Steppers */}
@@ -1557,9 +1557,9 @@ export const AuditDetail: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openAddFindingModal(activeAreaScore.area_id)}
-                          className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black cursor-pointer min-h-[38px]"
+                          className="pill-nowrap inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black cursor-pointer min-h-[38px]"
                         >
-                          <Plus className="w-4 h-4" />
+                          <Plus className="w-4 h-4 shrink-0" />
                           <span>{lang === 'en' ? 'Add Finding' : 'Thêm lỗi'}</span>
                         </button>
                       )}
@@ -1567,7 +1567,7 @@ export const AuditDetail: React.FC = () => {
                   </div>
 
                   {/* External Audit Steppers (BOD, Customer, Internal IE) with direct numeric input + optimistic UI */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[var(--app-border)]">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] gap-2 pt-2 border-t border-[var(--app-border)]">
                     {(
                       [
                         {
@@ -1679,7 +1679,7 @@ export const AuditDetail: React.FC = () => {
                         key={g}
                         type="button"
                         onClick={() => setSGroupFilter(g)}
-                        className={`px-2.5 py-1.5 min-h-[34px] rounded-lg text-xs font-mono-kpi font-bold cursor-pointer transition-colors ${
+                        className={`pill-nowrap px-2.5 py-1.5 min-h-[34px] rounded-lg text-xs font-mono-kpi font-bold cursor-pointer transition-colors ${
                           sGroupFilter === g
                             ? 'bg-sky-500 text-slate-950'
                             : 'surface-muted text-[var(--app-text-muted)] hover:text-[var(--app-text)]'
@@ -1799,20 +1799,20 @@ export const AuditDetail: React.FC = () => {
                                     type="button"
                                     disabled={!isDraft || !canEdit || togglingKey === busyKey || !isFail}
                                     onClick={() => handleMarkPass(activeAreaScore.area_id, itemFindings)}
-                                    className={`px-3 py-2 rounded-xl text-xs font-black min-h-[42px] flex-1 sm:flex-initial justify-center flex items-center gap-1 transition-all cursor-pointer disabled:cursor-default ${
+                                    className={`pill-nowrap px-3 py-2 rounded-xl text-xs font-black min-h-[42px] flex-1 sm:flex-initial justify-center flex items-center gap-1 transition-all cursor-pointer disabled:cursor-default ${
                                       !isFail
                                         ? 'bg-emerald-500 text-slate-950 shadow-sm'
                                         : 'surface-muted text-[var(--app-text-muted)] hover:text-emerald-400'
                                     }`}
                                   >
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                                     <span>{lang === 'en' ? 'PASS' : 'ĐẠT'}</span>
                                   </button>
                                   <button
                                     type="button"
                                     disabled={!isDraft || !canEdit || togglingKey === busyKey}
                                     onClick={() => handleMarkFail(activeAreaScore.area_id, item, itemFindings)}
-                                    className={`px-3 py-2 rounded-xl text-xs font-black min-h-[42px] flex-1 sm:flex-initial justify-center flex items-center gap-1 transition-all cursor-pointer disabled:cursor-default ${
+                                    className={`pill-nowrap px-3 py-2 rounded-xl text-xs font-black min-h-[42px] flex-1 sm:flex-initial justify-center flex items-center gap-1 transition-all cursor-pointer disabled:cursor-default ${
                                       isFail
                                         ? 'bg-rose-500 text-white shadow-sm'
                                         : 'surface-muted text-[var(--app-text-muted)] hover:text-rose-400'

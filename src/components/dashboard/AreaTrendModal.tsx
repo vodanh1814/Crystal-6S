@@ -93,7 +93,7 @@ export const AreaTrendModal: React.FC<AreaTrendModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/75 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className={`border rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden ${modalBoxCls}`}>
+      <div className={`cq-modal-card border rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden ${modalBoxCls}`}>
         
         {/* Header */}
         <div className={`px-4 py-3 sm:px-6 sm:py-4 border-b flex items-center justify-between gap-3 shrink-0 ${modalHeaderCls}`}>
@@ -103,14 +103,14 @@ export const AreaTrendModal: React.FC<AreaTrendModalProps> = ({
                 {area.area_name || area.area_code}
               </h2>
               {area.area_code && area.area_code !== area.area_name && (
-                <span className={`px-2 py-0.5 rounded text-xs font-mono font-bold border ${
+                <span className={`pill-nowrap px-2 py-0.5 rounded text-xs font-mono font-bold border ${
                   isLight ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
                 }`}>
                   {area.area_code}
                 </span>
               )}
               {isSubmitted ? (
-                <span className={`px-2 py-0.5 rounded text-xs font-bold border ${
+                <span className={`pill-nowrap px-2 py-0.5 rounded text-xs font-bold border ${
                   isPass
                     ? isLight ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
                     : isWarning
@@ -120,7 +120,7 @@ export const AreaTrendModal: React.FC<AreaTrendModalProps> = ({
                   {isPass ? t('tag_pass') : isWarning ? t('tag_warning') : t('tag_fail')}
                 </span>
               ) : (
-                <span className={`px-2 py-0.5 rounded text-xs font-bold border ${
+                <span className={`pill-nowrap px-2 py-0.5 rounded text-xs font-bold border ${
                   isLight ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                 }`}>
                   {t('badge_pending_week', { week: currentWeek.iso_week })}
@@ -161,53 +161,53 @@ export const AreaTrendModal: React.FC<AreaTrendModalProps> = ({
           {/* Row 1: KPI Telemetry Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
             {/* Week Score */}
-            <div className={`rounded-xl border p-3 flex flex-col justify-between ${tileBoxCls}`}>
-              <span className={`text-[10px] sm:text-xs font-bold uppercase ${mutedTextCls}`}>
+            <div className={`min-w-0 rounded-xl border p-3 flex flex-col justify-between ${tileBoxCls}`}>
+              <span className={`text-[10px] sm:text-xs font-bold uppercase truncate ${mutedTextCls}`}>
                 {t('col_week_label', { week: `W${currentWeek.iso_week}` })}
               </span>
               <div className="my-1">
-                <span className={`text-xl sm:text-2xl font-black font-mono leading-none ${
+                <span className={`font-black font-mono leading-none ${
                   isSubmitted
-                    ? (isPass ? passTextCls : isWarning ? warnTextCls : failTextCls)
+                    ? `fluid-modal-kpi whitespace-nowrap ${isPass ? passTextCls : isWarning ? warnTextCls : failTextCls}`
                     : `${warnTextCls} text-sm sm:text-base`
                 }`}>
                   {isSubmitted ? formatScore(area.score, lang) : t('waiting_audit_badge')}
                 </span>
               </div>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[10px] text-slate-500 truncate">
                 {isSubmitted ? t('week_status_submitted') : t('week_status_pending')}
               </span>
             </div>
 
             {/* Month Score */}
-            <div className={`rounded-xl border p-3 flex flex-col justify-between ${tileBoxCls}`}>
-              <span className={`text-[10px] sm:text-xs font-bold uppercase ${mutedTextCls}`}>
+            <div className={`min-w-0 rounded-xl border p-3 flex flex-col justify-between ${tileBoxCls}`}>
+              <span className={`text-[10px] sm:text-xs font-bold uppercase truncate ${mutedTextCls}`}>
                 {t('monthly_avg_kpi', { month: monthInfo?.display_month || '' })}
               </span>
-              <div className="my-1 flex items-baseline gap-1.5">
-                <span className={`text-xl sm:text-2xl font-black font-mono leading-none ${
+              <div className="my-1 flex items-baseline gap-1.5 flex-wrap">
+                <span className={`fluid-modal-kpi font-black font-mono leading-none whitespace-nowrap ${
                   isMonthPass ? passTextCls : isMonthWarn ? warnTextCls : failTextCls
                 }`}>
                   {formatScore(area.month_avg, lang)}
                 </span>
                 {area.delta_prev_month !== null && (
-                  <span className={`text-xs font-mono font-bold ${area.delta_prev_month >= 0 ? passTextCls : failTextCls}`}>
+                  <span className={`pill-nowrap text-xs font-mono font-bold ${area.delta_prev_month >= 0 ? passTextCls : failTextCls}`}>
                     {area.delta_prev_month >= 0 ? `▲+${area.delta_prev_month}` : `▼${area.delta_prev_month}`}
                   </span>
                 )}
               </div>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[10px] text-slate-500 truncate">
                 {t('mom_delta_label')}
               </span>
             </div>
 
             {/* Week-over-Week Delta */}
-            <div className={`rounded-xl border p-3 flex flex-col justify-between ${tileBoxCls}`}>
-              <span className={`text-[10px] sm:text-xs font-bold uppercase ${mutedTextCls}`}>
+            <div className={`min-w-0 rounded-xl border p-3 flex flex-col justify-between ${tileBoxCls}`}>
+              <span className={`text-[10px] sm:text-xs font-bold uppercase truncate ${mutedTextCls}`}>
                 {t('wow_delta_label')}
               </span>
               <div className="my-1">
-                <span className={`text-xl sm:text-2xl font-black font-mono leading-none ${
+                <span className={`fluid-modal-kpi font-black font-mono leading-none whitespace-nowrap ${
                   area.delta_prev_week !== null && area.delta_prev_week >= 0
                     ? passTextCls
                     : area.delta_prev_week !== null && area.delta_prev_week < 0
@@ -219,29 +219,29 @@ export const AreaTrendModal: React.FC<AreaTrendModalProps> = ({
                     : '—'}
                 </span>
               </div>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[10px] text-slate-500 truncate">
                 {t('vs_prev_week')}
               </span>
             </div>
 
             {/* Findings Status */}
-            <div className={`rounded-xl border p-3 flex flex-col justify-between ${tileBoxCls}`}>
-              <span className={`text-[10px] sm:text-xs font-bold uppercase ${mutedTextCls}`}>
+            <div className={`min-w-0 rounded-xl border p-3 flex flex-col justify-between ${tileBoxCls}`}>
+              <span className={`text-[10px] sm:text-xs font-bold uppercase truncate ${mutedTextCls}`}>
                 {t('open_findings_kpi')}
               </span>
-              <div className="my-1 flex items-baseline gap-2">
-                <span className={`text-xl sm:text-2xl font-black font-mono leading-none ${
+              <div className="my-1 flex items-baseline gap-2 flex-wrap">
+                <span className={`fluid-modal-kpi font-black font-mono leading-none whitespace-nowrap ${
                   area.overdue_count > 0 ? failTextCls : area.open_count > 0 ? warnTextCls : passTextCls
                 }`}>
                   {area.open_count || 0}
                 </span>
                 {area.overdue_count > 0 && (
-                  <span className={`text-xs font-bold ${failTextCls}`}>
+                  <span className={`pill-nowrap text-xs font-bold ${failTextCls}`}>
                     ({area.overdue_count} {t('alarm_badge')})
                   </span>
                 )}
               </div>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[10px] text-slate-500 truncate">
                 {area.fixed_count || 0} {t('waiting_verify_count', { n: '' }).trim()}
               </span>
             </div>
@@ -319,24 +319,24 @@ export const AreaTrendModal: React.FC<AreaTrendModalProps> = ({
               {t('area_s_breakdown_title', { month: monthInfo?.display_month || '' })}
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {pillarsData.map((p) => {
                 const hasViolations = p.count > 0;
                 return (
                   <div
                     key={p.group}
-                    className={`rounded-lg border p-2 flex flex-col justify-between ${
+                    className={`min-w-0 rounded-lg border p-2 flex flex-col justify-between ${
                       hasViolations
                         ? isLight ? 'border-rose-200 bg-rose-50' : 'border-rose-500/30 bg-rose-950/20'
                         : isLight ? 'border-slate-200 bg-white' : 'border-slate-800 bg-slate-900/60'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-black text-sky-500">{p.code}</span>
+                    <div className="flex items-center justify-between gap-1 text-xs">
+                      <span className="font-black text-sky-500 whitespace-nowrap">{p.code}</span>
                       {hasViolations ? (
-                        <span className={`text-[10px] font-bold ${failTextCls}`}>-{p.penalty}{t('pts_unit')}</span>
+                        <span className={`pill-nowrap text-[10px] font-bold ${failTextCls}`}>-{p.penalty}{t('pts_unit')}</span>
                       ) : (
-                        <span className={`text-[10px] font-bold ${passTextCls}`}>0{t('pts_unit')}</span>
+                        <span className={`pill-nowrap text-[10px] font-bold ${passTextCls}`}>0{t('pts_unit')}</span>
                       )}
                     </div>
                     <span className={`text-[10px] truncate mt-1 ${mutedTextCls}`}>

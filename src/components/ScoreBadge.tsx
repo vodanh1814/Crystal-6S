@@ -77,14 +77,14 @@ export const ScoreBadge: React.FC<ScoreBadgeProps> = ({
     tier === 'pass' ? t('pass') : tier === 'warning' ? t('tag_warning') : t('fail');
 
   return (
-    <div className="inline-flex items-center gap-1.5">
+    <div className="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
       <span
-        className={`inline-flex items-center justify-center font-semibold font-mono rounded-md border ring-1 ${bgClasses} ${sizeClasses[size]}`}
+        className={`inline-flex items-center justify-center font-semibold font-mono rounded-md border ring-1 whitespace-nowrap shrink-0 ${bgClasses} ${sizeClasses[size]}`}
       >
         {formatScore(score, lang)}
       </span>
       {showStatusText && (
-        <span className={`text-xs font-medium px-1.5 py-0.5 rounded border ${statusTextClasses}`}>
+        <span className={`text-xs font-medium px-1.5 py-0.5 rounded border whitespace-nowrap shrink-0 ${statusTextClasses}`}>
           {statusLabel}
         </span>
       )}
